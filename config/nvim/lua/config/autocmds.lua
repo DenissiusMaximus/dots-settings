@@ -90,16 +90,14 @@ do
   })
 end
 
--- Apply settings (Ctrl+,) once plugins are up, and to Copilot when it loads
-vim.api.nvim_create_autocmd("User", { pattern = "VeryLazy", callback = function() require("usersettings").apply() end })
+-- Apply settings (Ctrl+,) now, and to Copilot when it loads. Not on VeryLazy: without file
+-- arguments LazyVim loads this file from VeryLazy itself, so such an autocmd never ran
+vim.schedule(function() require("usersettings").apply() end)
 vim.api.nvim_create_autocmd("User", {
   pattern = "LazyLoad",
   callback = function(ev)
     if ev.data == "copilot.lua" then vim.schedule(function() require("usersettings").apply("copilot") end) end
   end,
-})
-vim.api.nvim_create_autocmd("LspAttach", {
-  callback = function(ev) pcall(vim.lsp.inlay_hint.enable, require("usersettings").get("inlay_hints"), { bufnr = ev.buf }) end,
 })
 
 -- Editor font size (kitty), see lua/fontsize.lua
@@ -141,13 +139,19 @@ do
   end
   set()
   vim.api.nvim_create_autocmd("ColorScheme", { callback = function() vim.schedule(set) end })
-  -- in diff windows only the line number marks the cursor line (no underline / bar over the changes)
-  vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter", "OptionSet" }, {
-    callback = function()
-      if vim.wo.diff then
-        vim.wo.cursorlineopt = "number"
-        vim.b.snacks_indent = false
-      end
-    end,
-  })
+  -- in diff windows only the line number marks the cursor line (no underline / bar over the changes);
+  -- the usual cursor line comes back when the window leaves diff mode
+  local function diff_cursorline()
+    if vim.wo.diff then
+      if not vim.w.diff_clo then vim.w.diff_clo = vim.wo.cursorlineopt end
+      vim.wo.cursorlineopt = "number"
+      vim.b.snacks_indent = false
+    elseif vim.w.diff_clo then
+      vim.wo.cursorlineopt = vim.w.diff_clo
+      vim.w.diff_clo = nil
+    end
+  end
+  vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter" }, { callback = diff_cursorline })
+  -- OptionSet only for 'diff': without a pattern it ran on every option change of every plugin
+  vim.api.nvim_create_autocmd("OptionSet", { pattern = "diff", callback = diff_cursorline })
 end
