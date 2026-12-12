@@ -1,6 +1,10 @@
 -- VS Code-style shortcuts (on top of LazyVim: Space opens a menu of all commands)
 local map = vim.keymap.set
 local S = function() return Snacks end
+-- editing shortcuts do nothing in read-only buffers (explorer, terminal, help, Lazy, the F1 sheet…)
+-- instead of failing with "E21: Cannot make changes, 'modifiable' is off"
+local function editable() return vim.bo.modifiable end
+local function if_editable(keys) return function() return editable() and keys or "" end end
 
 map({ "n", "i", "v" }, "<C-p>", function() S().picker.files() end, { desc = "Find file (Ctrl+P)" })
 map({ "n", "i", "v" }, "<C-b>", "<cmd>Neotree toggle<cr>", { desc = "Toggle explorer (Ctrl+B)" })
@@ -8,18 +12,24 @@ map({ "n", "i", "v" }, "<C-e>", "<cmd>Neotree focus<cr>", { desc = "Focus explor
 map({ "n", "i" }, "<C-f>", function() S().picker.lines() end, { desc = "Search in file" })
 map({ "n", "i" }, "<C-S-f>", function() S().picker.grep() end, { desc = "Search in project" })
 map("n", "<leader>/", function() S().picker.grep() end, { desc = "Search in project" })
-map({ "n", "i" }, "<C-z>", "<cmd>undo<cr>", { desc = "Undo" })
-map({ "n", "i" }, "<C-y>", "<cmd>redo<cr>", { desc = "Redo" })
+map({ "n", "i" }, "<C-z>", function()
+  if editable() then return vim.cmd("undo") end
+  if vim.bo.filetype == "neo-tree" then
+    vim.notify("The explorer cannot undo a delete (d deletes for good; T moves to the trash, u undoes that)",
+      vim.log.levels.INFO, { title = "Explorer" })
+  end
+end, { desc = "Undo" })
+map({ "n", "i" }, "<C-y>", function() if editable() then vim.cmd("redo") end end, { desc = "Redo" })
 map("v", "<C-c>", '"+y', { desc = "Copy" })
 map("i", "<C-v>", "<C-r>+", { desc = "Paste" })
 map({ "n", "i" }, "<C-a>", "<esc>ggVG", { desc = "Select all" })
 map({ "n", "i" }, "<C-w>", function() S().bufdelete() end, { desc = "Close tab" })
 map({ "n", "i" }, "<C-Tab>", "<cmd>BufferLineCycleNext<cr>", { desc = "Next tab" })
 map({ "n", "i" }, "<C-S-Tab>", "<cmd>BufferLineCyclePrev<cr>", { desc = "Previous tab" })
-map("n", "<C-_>", "gcc", { remap = true, desc = "Comment line (Ctrl+/)" })
-map("n", "<C-/>", "gcc", { remap = true, desc = "Comment line (Ctrl+/)" })
-map("v", "<C-_>", "gc", { remap = true, desc = "Comment" })
-map("v", "<C-/>", "gc", { remap = true, desc = "Comment" })
+map("n", "<C-_>", if_editable("gcc"), { expr = true, remap = true, desc = "Comment line (Ctrl+/)" })
+map("n", "<C-/>", if_editable("gcc"), { expr = true, remap = true, desc = "Comment line (Ctrl+/)" })
+map("v", "<C-_>", if_editable("gc"), { expr = true, remap = true, desc = "Comment" })
+map("v", "<C-/>", if_editable("gc"), { expr = true, remap = true, desc = "Comment" })
 -- Ctrl+' (or Ctrl+`): the terminal panel, like VS Code (F5 runs in its Run tab)
 for _, k in ipairs({ "<C-`>", "<C-'>" }) do
   map({ "n", "i", "t" }, k, function() require("runner").panel_toggle() end, { desc = "Terminal panel (Ctrl+')" })
@@ -32,8 +42,8 @@ map("t", "<C-PageUp>", function() require("runner").next_tab(-1) end, { desc = "
 map({ "n", "i" }, "<F2>", vim.lsp.buf.rename, { desc = "Rename symbol" })
 map("n", "<F12>", vim.lsp.buf.definition, { desc = "Go to definition" })
 map({ "n", "i" }, "<C-.>", vim.lsp.buf.code_action, { desc = "Quick fix" })
-map("v", "<Tab>", ">gv", { desc = "Indent" })
-map("v", "<S-Tab>", "<gv", { desc = "Unindent" })
+map("v", "<Tab>", if_editable(">gv"), { expr = true, desc = "Indent" })
+map("v", "<S-Tab>", if_editable("<gv"), { expr = true, desc = "Unindent" })
 -- Diff
 -- one diff at a time: Space g d opens it or jumps to the open one; Space g D / q closes all
 local function diff_tabs()
@@ -115,8 +125,8 @@ map("n", "<leader>rc", function() require("runner").run({ choose = true }) end, 
 map({ "n", "i", "t" }, "<F6>", "<cmd>ClaudeCode<cr>", { desc = "Claude Code (F6)" })
 
 -- Roll back changes (Claude's or your own) – easy-to-find names in the Space g menu
-map("n", "<leader>gr", function() require("gitsigns").reset_hunk() end, { desc = "Revert hunk under cursor" })
-map("n", "<leader>gR", function() require("gitsigns").reset_buffer() end, { desc = "Revert whole file" })
+map("n", "<leader>gr", function() if editable() then require("gitsigns").reset_hunk() end end, { desc = "Revert hunk under cursor" })
+map("n", "<leader>gR", function() if editable() then require("gitsigns").reset_buffer() end end, { desc = "Revert whole file" })
 map("n", "<leader>gv", function() require("gitsigns").preview_hunk_inline() end, { desc = "Preview change under cursor" })
 
 -- F1: cheat sheet (q / Esc closes)
@@ -284,7 +294,7 @@ map({ "i", "c" }, "<C-h>", "<C-w>", { desc = "Delete word before" }) -- terminal
 map("i", "<C-Del>", "<C-o>dw", { desc = "Delete word after" })
 
 -- Shift+Alt+F: format the file (or the selection), like VS Code
-local function format() LazyVim.format({ force = true }) end
+local function format() if editable() then LazyVim.format({ force = true }) end end
 map({ "n", "v", "i" }, "<M-F>", format, { desc = "Format code" })
 map({ "n", "v", "i" }, "<M-S-f>", format, { desc = "Format code" })
 map({ "n", "v", "i" }, "<M-S-F>", format, { desc = "Format code" })
