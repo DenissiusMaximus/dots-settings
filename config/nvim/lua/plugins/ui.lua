@@ -97,7 +97,21 @@ return {
   {
     "nvim-neo-tree/neo-tree.nvim",
     opts = {
-      window = { width = 32 },
+      window = {
+        width = 32,
+        mappings = {
+          -- Enter: open the file but stay in the explorer; Shift+Enter: open and jump into it
+          ["<cr>"] = {
+            function(state)
+              local win = vim.api.nvim_get_current_win()
+              state.commands.open(state)
+              if vim.api.nvim_win_is_valid(win) then vim.api.nvim_set_current_win(win) end
+            end,
+            desc = "open (stay here)",
+          },
+          ["<S-CR>"] = "open",
+        },
+      },
       -- clickable tabs on top: Files | Git
       source_selector = {
         winbar = true,
