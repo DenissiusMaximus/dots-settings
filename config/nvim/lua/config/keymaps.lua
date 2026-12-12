@@ -244,4 +244,9 @@ map("t", "<C-Tab>", function() require("runner").next_tab(1) end, { desc = "Next
 map("t", "<C-S-Tab>", function() require("runner").next_tab(-1) end, { desc = "Previous terminal tab" })
 for i = 1, 9 do
   map("t", "<M-" .. i .. ">", function() require("runner").select(i, true) end, { desc = "Terminal tab " .. i })
+  -- in the code Alt+1…9 jump to a file tab by number (Alt+9 = the last one, like VS Code)
+  map({ "n", "i", "v" }, "<M-" .. i .. ">", function()
+    if vim.bo.filetype == "neo-tree" then vim.cmd("wincmd p") end
+    vim.cmd(i == 9 and "BufferLineGoToBuffer -1" or ("BufferLineGoToBuffer " .. i))
+  end, { desc = "File tab " .. i })
 end
