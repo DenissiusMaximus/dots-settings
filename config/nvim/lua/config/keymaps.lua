@@ -112,7 +112,7 @@ do
   end, ns)
 end
 
--- Run the current file (F5) / ask Claude Code (F6, same as Space a c)
+-- Run the current file (F5) / Claude Code panel (F6, same as Space a c)
 map({ "n", "i", "t" }, "<F5>", function() require("runner").run() end, { desc = "Run project (F5)" })
 map({ "n", "i", "t" }, "<S-F5>", function() require("runner").stop() end, { desc = "Stop (Shift+F5)" })
 map({ "n", "i", "t" }, "<F17>", function() require("runner").stop() end, { desc = "which_key_ignore" })
@@ -122,7 +122,31 @@ map({ "n", "i", "t" }, "<F7>", function() require("runner").toggle() end, { desc
 map("n", "<leader>rt", function() require("runner").toggle() end, { desc = "Output: collapse / expand" })
 map("n", "<leader>rs", function() require("runner").stop() end, { desc = "Stop" })
 map("n", "<leader>rc", function() require("runner").run({ choose = true }) end, { desc = "Choose what to run / custom command" })
-map({ "n", "i", "t" }, "<F6>", "<cmd>ClaudeCode<cr>", { desc = "Claude Code (F6)" })
+-- F6 shows / hides the Claude panel from anywhere, also from inside Claude (Esc belongs to Claude there).
+-- Hiding keeps the session running (F6 again returns to the same chat) and puts the cursor back in the code;
+-- to leave the panel open, click into the code
+map({ "n", "i", "t" }, "<F6>", function()
+  local cbuf
+  if package.loaded["claudecode"] then
+    local ok, b = pcall(function() return require("claudecode.terminal").get_active_terminal_bufnr() end)
+    cbuf = ok and b or nil
+  end
+  local hiding = cbuf and #vim.fn.win_findbuf(cbuf) > 0
+  local prev = vim.fn.win_getid(vim.fn.winnr("#"))
+  vim.cmd("ClaudeCode")
+  if not hiding then return end
+  local function is_code(w)
+    return w ~= 0 and vim.api.nvim_win_is_valid(w) and vim.api.nvim_win_get_config(w).relative == ""
+      and vim.bo[vim.api.nvim_win_get_buf(w)].buftype == ""
+  end
+  if is_code(vim.api.nvim_get_current_win()) then return end
+  for _, w in ipairs({ prev, unpack(vim.api.nvim_tabpage_list_wins(0)) }) do
+    if is_code(w) then
+      vim.cmd("stopinsert")
+      return vim.api.nvim_set_current_win(w)
+    end
+  end
+end, { desc = "Claude Code: show / hide (F6)" })
 
 -- Roll back changes (Claude's or your own) – easy-to-find names in the Space g menu
 map("n", "<leader>gr", function() if editable() then require("gitsigns").reset_hunk() end end, { desc = "Revert hunk under cursor" })

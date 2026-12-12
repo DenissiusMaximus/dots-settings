@@ -66,7 +66,10 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - **F7** — collapse the panel to a thin bar / expand it; F5 keeps the size you chose
 
 ## Claude Code
-- **F6** or **Space a c** — open / hide Claude on the right
+- **F6** or **Space a c** — open / hide Claude on the right; F6 works from inside Claude too
+  (Esc there goes to Claude itself). Hiding keeps the chat running, F6 again brings it back,
+  the cursor returns to the code
+- Leave Claude open and go back to the code — **click into the code** with the mouse
 - Claude's edits are applied right away; review and roll back — see "Changes (diff)"
 - **Space a b** — give Claude the current file,  select code and **Space a s** — send selection
 - **Space a r** — resume the previous conversation
