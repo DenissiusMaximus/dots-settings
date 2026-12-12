@@ -39,3 +39,17 @@ map({ "n", "i", "v" }, "<C-q>", "<cmd>qa<cr>", { desc = "Quit (Ctrl+Q)" })
 for ua, en in pairs({ ["й"] = "q", ["ц"] = "w", ["цй"] = "wq", ["цйф"] = "wqa", ["йф"] = "qa", ["ч"] = "x" }) do
   vim.cmd(("cnoreabbrev <expr> %s getcmdtype() == ':' && getcmdline() ==# '%s' ? '%s' : '%s'"):format(ua, ua, en, ua))
 end
+
+-- Ctrl/Alt shortcuts also work in the Ukrainian layout (Ctrl+і = Ctrl+S, Alt+х = Alt+[ ...)
+do
+  local ua = vim.fn.split("йцукенгшщзхїфівапролджєячсмитьбю", "\\zs")
+  local en = vim.fn.split("qwertyuiop[]asdfghjkl;'zxcvbnm,.", "\\zs")
+  local modes = { "n", "i", "v", "o", "t", "c" }
+  for i, u in ipairs(ua) do
+    local e = en[i]
+    if e:match("%a") then
+      map(modes, "<C-" .. u .. ">", "<C-" .. e .. ">", { remap = true, desc = "which_key_ignore" })
+    end
+    map(modes, "<M-" .. u .. ">", "<M-" .. e .. ">", { remap = true, desc = "which_key_ignore" })
+  end
+end
