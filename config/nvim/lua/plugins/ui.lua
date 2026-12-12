@@ -34,7 +34,15 @@ return {
   {
     "sindrets/diffview.nvim",
     cmd = { "DiffviewOpen", "DiffviewClose", "DiffviewFileHistory" },
-    opts = { enhanced_diff_hl = true },
+    opts = {
+      enhanced_diff_hl = true,
+      -- q closes the diff from anywhere (diff, file list, history)
+      keymaps = {
+        view = { { "n", "q", "<cmd>DiffviewClose<cr>", { desc = "Close diff" } } },
+        file_panel = { { "n", "q", "<cmd>DiffviewClose<cr>", { desc = "Close diff" } } },
+        file_history_panel = { { "n", "q", "<cmd>DiffviewClose<cr>", { desc = "Close history" } } },
+      },
+    },
   },
 
   -- Suggestions like in VS Code:

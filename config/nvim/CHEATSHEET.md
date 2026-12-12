@@ -74,7 +74,7 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 
 ## Changes (diff)
 - Bars left of the lines: green — added, blue — changed, red — deleted
-- **Space g d** — all project changes side by side (before | after),  **Space g D** — close
+- **Space g d** — all project changes side by side (before | after),  **q** or **Space g D** — close
   - in the file list: **X** — revert file,  **-** — stage
 - **Space g v** — preview the change under the cursor
 - **Space g r** — revert the hunk under the cursor,  **Space g R** — revert the whole file
