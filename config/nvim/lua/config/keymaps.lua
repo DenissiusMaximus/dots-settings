@@ -138,3 +138,8 @@ map("n", "<leader>mv", function()
   Snacks.zen({ win = { width = 110 }, toggles = { dim = false, git_signs = false, diagnostics = false, line_number = false } })
 end, { desc = "Reading view (Esc/q — close)" })
 map("n", "<leader>mp", "<cmd>MarkdownPreviewToggle<cr>", { desc = "Preview in browser" })
+
+-- q only closes windows (diff, help, menus); it no longer starts macro recording by accident.
+-- Macros: Shift+Q
+map("n", "q", "<Nop>", { desc = "which_key_ignore" })
+map("n", "Q", "q", { desc = "Record macro (Q, then a letter)" })
