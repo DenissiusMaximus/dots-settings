@@ -20,8 +20,11 @@ map("n", "<C-_>", "gcc", { remap = true, desc = "Comment line (Ctrl+/)" })
 map("n", "<C-/>", "gcc", { remap = true, desc = "Comment line (Ctrl+/)" })
 map("v", "<C-_>", "gc", { remap = true, desc = "Comment" })
 map("v", "<C-/>", "gc", { remap = true, desc = "Comment" })
-map("n", "<C-`>", function() S().terminal() end, { desc = "Terminal (Ctrl+`)" })
-map("t", "<C-`>", "<cmd>close<cr>", { desc = "Hide terminal" })
+-- Ctrl+' (or Ctrl+`): show / hide the terminal panel, like VS Code; the shell keeps running when hidden
+local function term_toggle() S().terminal.toggle(nil, { win = { position = "bottom", height = 0.3 } }) end
+for _, k in ipairs({ "<C-`>", "<C-'>" }) do
+  map({ "n", "i", "t" }, k, term_toggle, { desc = "Terminal (Ctrl+')" })
+end
 map({ "n", "i" }, "<F2>", vim.lsp.buf.rename, { desc = "Rename symbol" })
 map("n", "<F12>", vim.lsp.buf.definition, { desc = "Go to definition" })
 map({ "n", "i" }, "<C-.>", vim.lsp.buf.code_action, { desc = "Quick fix" })
@@ -90,6 +93,8 @@ map({ "n", "i", "t" }, "<S-F5>", function() require("runner").stop() end, { desc
 map({ "n", "i", "t" }, "<F17>", function() require("runner").stop() end, { desc = "which_key_ignore" })
 map("n", "<leader>r", "", { desc = "+run" })
 map("n", "<leader>rr", function() require("runner").run() end, { desc = "Run project" })
+map({ "n", "i", "t" }, "<F7>", function() require("runner").toggle() end, { desc = "Run output: collapse / expand (F7)" })
+map("n", "<leader>rt", function() require("runner").toggle() end, { desc = "Output: collapse / expand" })
 map("n", "<leader>rs", function() require("runner").stop() end, { desc = "Stop" })
 map("n", "<leader>rc", function() require("runner").run({ choose = true }) end, { desc = "Choose what to run / custom command" })
 map({ "n", "i", "t" }, "<F6>", "<cmd>ClaudeCode<cr>", { desc = "Claude Code (F6)" })

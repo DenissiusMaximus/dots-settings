@@ -56,6 +56,9 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - **Shift+F5** — stop,  **Space r c** — choose something else to run, or a custom command
 - **Ctrl+`** — terminal at the bottom (press again to hide)
 
+- **F5** again — restart: the old run is stopped first (with all its child processes)
+- **F7** — collapse the output to a thin bar at the bottom / expand it; new runs keep the size
+- **Ctrl+'** (or Ctrl+`) — show / hide the terminal; the shell keeps running while hidden
 ## Claude Code
 - **F6** or **Space a c** — open / hide Claude on the right
 - Claude's edits are applied right away; review and roll back — see "Changes (diff)"
