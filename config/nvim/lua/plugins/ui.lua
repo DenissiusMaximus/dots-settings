@@ -158,7 +158,17 @@ return {
   },
 
   -- Tab bar always visible (even with one file)
-  { "akinsho/bufferline.nvim", opts = { options = { always_show_bufferline = true, show_tab_indicators = false } } },
+  {
+    "akinsho/bufferline.nvim",
+    opts = {
+      options = {
+        always_show_bufferline = true,
+        show_tab_indicators = false,
+        -- middle click (wheel press) on a tab closes it, like in VS Code
+        middle_mouse_command = function(n) Snacks.bufdelete(n) end,
+      },
+    },
+  },
 
   -- Hint menu pops up quickly
   {

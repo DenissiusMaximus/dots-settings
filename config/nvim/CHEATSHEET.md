@@ -22,7 +22,7 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - **Space f p** — recent projects
 - **Ctrl+P** — find a file by name
 - **Space /** — search text in the whole project,  **Ctrl+F** — in the current file
-- **Shift+L / Shift+H** or **Ctrl+Tab** — next / previous tab,  **Ctrl+W** — close tab
+- **Shift+L / Shift+H** or **Ctrl+Tab** — next / previous tab,  **Ctrl+W** or wheel click — close tab
 
 ## Explorer (left)
 - **Enter** — open the file, stay in the explorer;  **Shift+Enter** — open and jump into it
