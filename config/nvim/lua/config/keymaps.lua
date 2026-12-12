@@ -33,3 +33,9 @@ map("n", "<leader>gD", "<cmd>DiffviewClose<cr>", { desc = "Diff: close" })
 map("n", "<leader>gh", "<cmd>DiffviewFileHistory %<cr>", { desc = "Diff: file history" })
 -- Theme
 map("n", "<leader>ut", function() require("theme").pick() end, { desc = "Вибрати тему" })
+-- Quit like in VS Code (asks whether to save unsaved files)
+map({ "n", "i", "v" }, "<C-q>", "<cmd>qa<cr>", { desc = "Quit (Ctrl+Q)" })
+-- Commands after : in the Ukrainian layout: :й = :q, :ц = :w, :цй = :wq
+for ua, en in pairs({ ["й"] = "q", ["ц"] = "w", ["цй"] = "wq", ["цйф"] = "wqa", ["йф"] = "qa", ["ч"] = "x" }) do
+  vim.cmd(("cnoreabbrev <expr> %s getcmdtype() == ':' && getcmdline() ==# '%s' ? '%s' : '%s'"):format(ua, ua, en, ua))
+end
