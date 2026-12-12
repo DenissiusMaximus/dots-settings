@@ -28,8 +28,32 @@ map({ "n", "i" }, "<C-.>", vim.lsp.buf.code_action, { desc = "Quick fix" })
 map("v", "<Tab>", ">gv", { desc = "Indent" })
 map("v", "<S-Tab>", "<gv", { desc = "Unindent" })
 -- Diff
-map("n", "<leader>gd", "<cmd>DiffviewOpen<cr>", { desc = "Diff: all changes" })
-map("n", "<leader>gD", "<cmd>DiffviewClose<cr>", { desc = "Diff: close" })
+-- one diff at a time: Space g d opens it or jumps to the open one; Space g D / q closes all
+local function diff_tabs()
+  local tabs = {}
+  for _, tp in ipairs(vim.api.nvim_list_tabpages()) do
+    for _, w in ipairs(vim.api.nvim_tabpage_list_wins(tp)) do
+      if vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(w)):match("^diffview://") then
+        table.insert(tabs, tp)
+        break
+      end
+    end
+  end
+  return tabs
+end
+_G.DiffCloseAll = function()
+  for _, tp in ipairs(diff_tabs()) do
+    if vim.api.nvim_tabpage_is_valid(tp) then
+      vim.api.nvim_set_current_tabpage(tp)
+      vim.cmd("DiffviewClose")
+    end
+  end
+end
+map("n", "<leader>gd", function()
+  local tabs = diff_tabs()
+  if #tabs > 0 then vim.api.nvim_set_current_tabpage(tabs[1]) else vim.cmd("DiffviewOpen") end
+end, { desc = "Diff: all changes" })
+map("n", "<leader>gD", function() DiffCloseAll() end, { desc = "Diff: close" })
 map("n", "<leader>gf", "<cmd>DiffviewFileHistory %<cr>", { desc = "File history" })
 -- Theme
 map("n", "<leader>ut", function() require("theme").pick() end, { desc = "Choose theme" })

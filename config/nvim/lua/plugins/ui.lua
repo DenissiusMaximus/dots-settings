@@ -38,8 +38,8 @@ return {
       enhanced_diff_hl = true,
       -- q closes the diff from anywhere (diff, file list, history)
       keymaps = {
-        view = { { "n", "q", "<cmd>DiffviewClose<cr>", { desc = "Close diff" } } },
-        file_panel = { { "n", "q", "<cmd>DiffviewClose<cr>", { desc = "Close diff" } } },
+        view = { { "n", "q", function() DiffCloseAll() end, { desc = "Close diff" } } },
+        file_panel = { { "n", "q", function() DiffCloseAll() end, { desc = "Close diff" } } },
         file_history_panel = { { "n", "q", "<cmd>DiffviewClose<cr>", { desc = "Close history" } } },
       },
     },
@@ -144,7 +144,7 @@ return {
   },
 
   -- Tab bar always visible (even with one file)
-  { "akinsho/bufferline.nvim", opts = { options = { always_show_bufferline = true } } },
+  { "akinsho/bufferline.nvim", opts = { options = { always_show_bufferline = true, show_tab_indicators = false } } },
 
   -- Hint menu pops up quickly
   {
