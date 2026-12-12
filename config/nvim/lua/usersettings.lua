@@ -12,6 +12,8 @@ M.defaults = {
   explorer_on_start = true,  -- open the explorer on start
   commit_ai = "claude",      -- who writes commit messages: "claude" | "off"
   commit_lang = "en",        -- commit message language: "en" | "uk"
+  spell = false,             -- spell check in text / markdown / commit messages
+  markdown_lint = false,     -- markdownlint style warnings in .md files
   font_delta = 0,            -- editor font size change in pt (Ctrl+= / Ctrl+- / Ctrl+0)
 }
 
@@ -54,6 +56,26 @@ end
 function M.apply(k)
   if not k or k == "hints" or k == "line_text" then vim.diagnostic.config(M.diagnostic_config()) end
   if not k or k == "inlay_hints" then pcall(vim.lsp.inlay_hint.enable, M.get("inlay_hints")) end
+  if not k or k == "spell" then
+    for _, w in ipairs(vim.api.nvim_list_wins()) do
+      local ft = vim.bo[vim.api.nvim_win_get_buf(w)].filetype
+      if vim.tbl_contains({ "text", "plaintex", "typst", "gitcommit", "markdown" }, ft) then vim.wo[w].spell = M.get("spell") end
+    end
+  end
+  if k == "markdown_lint" then
+    local ok, lint = pcall(require, "lint")
+    if ok then
+      if M.get("markdown_lint") then
+        for _, b in ipairs(vim.api.nvim_list_bufs()) do
+          if vim.bo[b].filetype == "markdown" then
+            vim.api.nvim_buf_call(b, function() lint.try_lint("markdownlint-cli2") end)
+          end
+        end
+      else
+        vim.diagnostic.reset(lint.get_namespace("markdownlint-cli2"))
+      end
+    end
+  end
   if (not k or k == "copilot") and package.loaded["copilot"] then
     pcall(vim.cmd, M.get("copilot") and "Copilot enable" or "Copilot disable")
   end
@@ -70,6 +92,8 @@ local items = {
   { key = "completion_auto", label = "Completion list pops up automatically" },
   { key = "autosave", label = "Auto save" },
   { key = "explorer_on_start", label = "Explorer on start" },
+  { key = "spell", label = "Spell check in text / markdown" },
+  { key = "markdown_lint", label = "Markdown style warnings (markdownlint)" },
   { key = "commit_ai", label = "Commit messages written by", values = { "claude", "off" },
     names = { claude = "Claude", off = "nobody (I write them)" } },
   { key = "commit_lang", label = "Commit message language", values = { "en", "uk" },

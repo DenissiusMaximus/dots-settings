@@ -8,5 +8,7 @@
   "font_delta": 0,
   "hints": "off",
   "inlay_hints": false,
-  "line_text": true
+  "line_text": true,
+  "markdown_lint": false,
+  "spell": false
 }

@@ -97,3 +97,13 @@ vim.api.nvim_create_autocmd("LspAttach", {
 
 -- Editor font size (kitty), see lua/fontsize.lua
 require("fontsize").setup()
+
+-- Text files: soft wrap always, spell check only if enabled in settings (LazyVim turns it on by default)
+pcall(vim.api.nvim_del_augroup_by_name, "lazyvim_wrap_spell")
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = { "text", "plaintex", "typst", "gitcommit", "markdown" },
+  callback = function()
+    vim.opt_local.wrap = true
+    vim.opt_local.spell = require("usersettings").get("spell")
+  end,
+})

@@ -81,6 +81,14 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - **] h / [ h** — next / previous change
 - **Space g f** — history of the current file
 
+## Markdown
+- .md files are shown pretty right in the editor (headings, tables, checkboxes, code);
+  the line under the cursor shows the raw text so you can edit it
+- **Space m p** — preview in the browser, like VS Code: updates as you type, scrolls with you
+- **Space m v** — reading view: full screen, no line numbers (**Esc** / **q** — close)
+- **Space u m** — switch between pretty and raw text
+- Spell check and markdownlint style warnings are off — switch them on in **Ctrl+,**
+
 ## Theme
 - **Space u t**, `:Theme` or in settings — choose a theme (System, Monokai Pro, Catppuccin, Tokyo Night…)
 - "System" uses the desktop colours and follows them; the choice is remembered

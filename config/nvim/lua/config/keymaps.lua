@@ -106,3 +106,11 @@ do
   end
   map(modes, "<C-0>", function() fs().reset() end, { desc = "Font default size" })
 end
+
+-- Markdown: reading view (full screen, pretty) and browser preview
+map("n", "<leader>m", "", { desc = "+markdown" })
+map("n", "<leader>mv", function()
+  pcall(function() require("render-markdown").set(true) end)
+  Snacks.zen({ win = { width = 110 }, toggles = { dim = false, git_signs = false, diagnostics = false, line_number = false } })
+end, { desc = "Reading view (Esc/q — close)" })
+map("n", "<leader>mp", "<cmd>MarkdownPreviewToggle<cr>", { desc = "Preview in browser" })

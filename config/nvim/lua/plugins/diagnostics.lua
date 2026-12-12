@@ -45,4 +45,14 @@ return {
       completion = { menu = { auto_show = function() return require("usersettings").get("completion_auto") end } },
     },
   },
+  -- markdownlint only when enabled in settings (Ctrl+,)
+  {
+    "mfussenegger/nvim-lint",
+    optional = true,
+    opts = {
+      linters = {
+        ["markdownlint-cli2"] = { condition = function() return require("usersettings").get("markdown_lint") end },
+      },
+    },
+  },
 }
