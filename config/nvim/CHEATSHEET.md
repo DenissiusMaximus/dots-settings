@@ -8,6 +8,7 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - **Esc** — back to command mode (NORMAL at the bottom)
 - Files save themselves (auto save), **Ctrl+S** — save manually
 - **Ctrl+Q** — quit,  **Ctrl+Z / Ctrl+Y** — undo / redo
+- **Space h** — home: explorer + code, from anywhere
 - **Ctrl+,** or **Space o** — settings (suggestions, Copilot, auto save, font, theme…)
 - The mouse works everywhere: click, select, scroll, right click — menu
 
@@ -94,6 +95,8 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - "System" uses the desktop colours and follows them; the choice is remembered
 
 ## If something goes wrong
+- **Space h** — home: back to the explorer + code from anywhere (diff, terminal, splits,
+  pop-ups). In a terminal: **Ctrl+Space h**
 - Strange window — **Esc** or **q**
 - Stuck in a terminal — **Esc** twice, then **Ctrl+L / Ctrl+H**
 - Quit without saving — `:q!` (or `:й!`)

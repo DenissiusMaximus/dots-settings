@@ -152,3 +152,55 @@ map("n", "<leader>e", function()
     vim.cmd("Neotree focus")
   end
 end, { desc = "Explorer ⇄ code" })
+
+-- Space w: safe window actions only
+map("n", "<leader>wh", "<C-w>h", { desc = "Go to the left window" })
+map("n", "<leader>wj", "<C-w>j", { desc = "Go to the window below" })
+map("n", "<leader>wk", "<C-w>k", { desc = "Go to the window above" })
+map("n", "<leader>wl", "<C-w>l", { desc = "Go to the right window" })
+map("n", "<leader>wv", "<C-w>v", { desc = "Split right" })
+map("n", "<leader>ws", "<C-w>s", { desc = "Split below" })
+map("n", "<leader>wd", "<C-w>c", { desc = "Close this window" })
+map("n", "<leader>wo", "<C-w>o", { desc = "Keep only this window" })
+map("n", "<leader>w=", "<C-w>=", { desc = "Equal sizes" })
+
+-- Space h (or Ctrl+Space h from insert/terminal): back "home" from anywhere —
+-- closes diff / terminals / Claude panel / splits / pop-ups, leaves the explorer + one code window
+local function home()
+  if vim.fn.mode() ~= "n" then vim.cmd("stopinsert") end
+  pcall(function() DiffCloseAll() end)
+  if #vim.api.nvim_list_tabpages() > 1 then pcall(vim.cmd, "tabfirst | tabonly") end
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    if vim.api.nvim_win_get_config(w).relative ~= "" then pcall(vim.api.nvim_win_close, w, false) end
+  end
+  local function is_code(b)
+    return vim.api.nvim_buf_is_valid(b) and vim.bo[b].buftype == "" and vim.bo[b].buflisted
+      and vim.api.nvim_buf_get_name(b) ~= ""
+  end
+  local code_win
+  local cur = vim.api.nvim_get_current_win()
+  if is_code(vim.api.nvim_win_get_buf(cur)) then code_win = cur end
+  if not code_win then
+    for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if is_code(vim.api.nvim_win_get_buf(w)) then code_win = w break end
+    end
+  end
+  if code_win then
+    vim.api.nvim_set_current_win(code_win)
+  else
+    -- no file on screen: take a normal window and show the last file
+    for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if vim.bo[vim.api.nvim_win_get_buf(w)].filetype ~= "neo-tree" then vim.api.nvim_set_current_win(w) break end
+    end
+    local alt = vim.fn.bufnr("#")
+    local target = is_code(alt) and alt or nil
+    if not target then
+      for _, b in ipairs(vim.api.nvim_list_bufs()) do if is_code(b) then target = b break end end
+    end
+    if target then vim.api.nvim_win_set_buf(0, target) elseif vim.bo.buftype ~= "" then vim.cmd("enew") end
+  end
+  pcall(vim.cmd, "only")
+  pcall(vim.cmd, "Neotree show")
+end
+map({ "n", "v" }, "<leader>h", home, { desc = "Home: explorer + code" })
+map("t", "<C-Space>h", home, { desc = "Home: explorer + code" })

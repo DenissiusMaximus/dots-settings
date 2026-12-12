@@ -149,7 +149,22 @@ return {
   -- Hint menu pops up quickly
   {
     "folke/which-key.nvim",
-    opts = { delay = 200 },
+    opts = function(_, opts)
+      opts.delay = 200
+      -- Space w: only safe window actions (LazyVim forwards every Ctrl+W command there,
+      -- including "swap windows" that scrambles the diff view)
+      local function strip(spec)
+        if type(spec) ~= "table" then return end
+        for i = #spec, 1, -1 do
+          local item = spec[i]
+          if type(item) == "table" then
+            if item[1] == "<leader>w" and item.proxy then table.remove(spec, i) else strip(item) end
+          end
+        end
+      end
+      strip(opts.spec)
+      table.insert(opts.spec, { "<leader>w", group = "windows" })
+    end,
     config = function(_, opts)
       require("which-key").setup(opts)
       -- which-key reads keys itself (bypassing langmap): translate the Ukrainian layout
