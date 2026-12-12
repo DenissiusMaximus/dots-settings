@@ -75,9 +75,16 @@ if (Test-Path $wt) {
         if (-not $j.profiles.defaults) { $j.profiles | Add-Member -NotePropertyName defaults -NotePropertyValue ([pscustomobject]@{}) -Force }
         $d = $j.profiles.defaults
         if (-not $d.font) { $d | Add-Member -NotePropertyName font -NotePropertyValue ([pscustomobject]@{}) -Force }
-        if ($d.font.face -ne 'JetBrainsMono Nerd Font') {
+        if ($d.font.face -ne 'JetBrainsMono Nerd Font' -or -not $d.font.features) {
             Copy-Item $wt "$wt.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
             $d.font | Add-Member -NotePropertyName face -NotePropertyValue 'JetBrainsMono Nerd Font' -Force
+            # no ligatures: != !== => -> stay as separate characters
+            $d.font | Add-Member -NotePropertyName features -NotePropertyValue ([pscustomobject]@{ calt = 0; liga = 0; clig = 0 }) -Force
+            # Ctrl+Tab / Ctrl+Shift+Tab go to nvim instead of switching Windows Terminal tabs
+            $kb = @($j.keybindings | Where-Object { $_ -and $_.keys -notin 'ctrl+tab', 'ctrl+shift+tab' })
+            $kb += [pscustomobject]@{ id = $null; keys = 'ctrl+tab' }
+            $kb += [pscustomobject]@{ id = $null; keys = 'ctrl+shift+tab' }
+            $j | Add-Member -NotePropertyName keybindings -NotePropertyValue $kb -Force
             $j | ConvertTo-Json -Depth 32 | Set-Content $wt -Encoding UTF8
             Write-Host '  Windows Terminal font -> JetBrainsMono Nerd Font'
         }

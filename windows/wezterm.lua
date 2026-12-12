@@ -6,6 +6,8 @@ local config = wezterm.config_builder()
 config.default_prog = { "pwsh.exe", "-NoLogo" }
 config.font = wezterm.font("JetBrainsMono Nerd Font")
 config.font_size = 11
+-- no ligatures: != !== => -> stay as separate characters
+config.harfbuzz_features = { "calt=0", "clig=0", "liga=0" }
 config.color_scheme = "Catppuccin Mocha"
 config.window_padding = { left = 4, right = 4, top = 4, bottom = 0 }
 config.hide_tab_bar_if_only_one_tab = true

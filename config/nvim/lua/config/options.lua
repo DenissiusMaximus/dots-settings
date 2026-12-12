@@ -19,7 +19,16 @@ o.swapfile = false
 -- arrows / Backspace at the start or end of a line move to the previous / next line (like VS Code)
 o.whichwrap = "b,s,<,>,[,]"
 
--- Windows: PowerShell 7 as the shell (terminal panel, F5), if installed
-if vim.fn.has("win32") == 1 and vim.fn.executable("pwsh") == 1 then
-  pcall(function() LazyVim.terminal.setup("pwsh") end)
+-- Windows: PowerShell as the shell (terminal panel, F5 sends PowerShell syntax), pwsh 7 if installed.
+-- Set by hand: LazyVim.terminal.setup is not loaded yet here and failed silently, leaving cmd.exe
+if vim.fn.has("win32") == 1 then
+  local pwsh7 = "C:/Program Files/PowerShell/7/pwsh.exe" -- the Store alias of pwsh is not seen by nvim
+  o.shell = vim.fn.executable("pwsh") == 1 and "pwsh" or vim.fn.executable(pwsh7) == 1 and pwsh7 or "powershell"
+  o.shellcmdflag = "-NoLogo -NoProfile -ExecutionPolicy RemoteSigned -Command "
+    .. "[Console]::InputEncoding=[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new();"
+    .. "$PSDefaultParameterValues['Out-File:Encoding']='utf8';"
+  o.shellredir = '2>&1 | %%{ "$_" } | Out-File %s; exit $LastExitCode'
+  o.shellpipe = '2>&1 | %%{ "$_" } | Tee-Object %s; exit $LastExitCode'
+  o.shellquote = ""
+  o.shellxquote = ""
 end

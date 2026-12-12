@@ -156,6 +156,16 @@ map("n", "<leader>mp", "<cmd>MarkdownPreviewToggle<cr>", { desc = "Preview in br
 map("n", "q", "<Nop>", { desc = "which_key_ignore" })
 map("n", "Q", "q", { desc = "Record macro (Q, then a letter)" })
 
+-- Ctrl+Up / Ctrl+Down: change the height only when there is a split above or below;
+-- with a single window LazyVim's resize just grew an empty command line at the bottom
+for key, d in pairs({ ["<C-Up>"] = "+2", ["<C-Down>"] = "-2" }) do
+  map("n", key, function()
+    if vim.fn.winnr("j") ~= vim.fn.winnr() or vim.fn.winnr("k") ~= vim.fn.winnr() then
+      vim.cmd("resize " .. d)
+    end
+  end, { desc = d == "+2" and "Increase window height" or "Decrease window height" })
+end
+
 -- Space e: jump between the code and the explorer (opens it if hidden)
 map("n", "<leader>e", function()
   if vim.bo.filetype == "neo-tree" then
