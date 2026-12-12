@@ -96,6 +96,15 @@ return {
   -- Explorer: wider, follows the current file, shows hidden files
   {
     "nvim-neo-tree/neo-tree.nvim",
+    keys = {
+      -- Space e: jump between the code and the explorer (opens it if hidden).
+      -- Here and not in keymaps.lua: neo-tree loading later would put LazyVim's Space e back
+      {
+        "<leader>e",
+        function() vim.cmd(vim.bo.filetype == "neo-tree" and "wincmd p" or "Neotree focus") end,
+        desc = "Explorer ⇄ code",
+      },
+    },
     opts = {
       window = {
         width = 32,

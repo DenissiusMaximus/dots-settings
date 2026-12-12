@@ -215,15 +215,6 @@ map({ "n", "i", "t" }, "<C-LeftMouse>", function()
   if u then open_url(u) end
 end, { desc = "Open link under the mouse" })
 
--- Space e: jump between the code and the explorer (opens it if hidden)
-map("n", "<leader>e", function()
-  if vim.bo.filetype == "neo-tree" then
-    vim.cmd("wincmd p")
-  else
-    vim.cmd("Neotree focus")
-  end
-end, { desc = "Explorer ⇄ code" })
-
 -- Space w: safe window actions only
 map("n", "<leader>wh", "<C-w>h", { desc = "Go to the left window" })
 map("n", "<leader>wj", "<C-w>j", { desc = "Go to the window below" })
