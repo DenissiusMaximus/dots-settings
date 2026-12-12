@@ -38,6 +38,7 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - **Ctrl+/** — comment line,  **Tab / Shift+Tab** on a selection — indent
 - **F12** or **g d** — go to definition,  **K** — info about the thing under the cursor
 - **F2** — rename everywhere
+- **Shift+Alt+F** — format the file,  **Ctrl+Backspace / Ctrl+Delete** — delete a word
 - **Ctrl+.** — fixes and suggestions: simplify, modernize, add using/import
 - Errors are underlined red, warnings yellow, suggestions faintly
   (how many suggestions to show — in settings **Ctrl+,**)

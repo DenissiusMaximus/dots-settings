@@ -15,3 +15,6 @@ o.langmap = require("ualayout").langmap()
 
 -- No swap-file warnings: files are saved automatically instead (see autocmds.lua)
 o.swapfile = false
+
+-- arrows / Backspace at the start or end of a line move to the previous / next line (like VS Code)
+o.whichwrap = "b,s,<,>,[,]"

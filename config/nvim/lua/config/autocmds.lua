@@ -58,7 +58,7 @@ vim.api.nvim_create_autocmd("BufEnter", {
   end,
 })
 
--- Explorer: hide the cursor, the whole line is highlighted instead
+-- Explorer and diff file lists: hide the cursor, the whole line is highlighted instead
 do
   local function set_hl()
     vim.api.nvim_set_hl(0, "HiddenCursor", { blend = 100, nocombine = true, fg = "bg", bg = "bg" })
@@ -66,17 +66,24 @@ do
   set_hl()
   vim.api.nvim_create_autocmd("ColorScheme", { callback = set_hl })
   local saved
-  vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "FileType" }, {
-    callback = function()
-      if vim.bo.filetype == "neo-tree" then
-        saved = saved or vim.o.guicursor
-        vim.o.guicursor = "a:HiddenCursor"
-        vim.wo.cursorline = true
-      elseif saved then
-        vim.o.guicursor = saved
-        saved = nil
-      end
-    end,
+  local lists = { ["neo-tree"] = true, DiffviewFiles = true, DiffviewFileHistory = true }
+  local function check()
+    if lists[vim.bo.filetype] then
+      if vim.o.guicursor == "a:HiddenCursor" then return end
+      saved = saved or vim.o.guicursor
+      vim.o.guicursor = "a:HiddenCursor"
+      vim.wo.cursorline = true
+    elseif saved then
+      vim.o.guicursor = saved
+      saved = nil
+    end
+  end
+  _G.HiddenCursorCheck = check
+  vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "FileType", "CursorMoved" }, { callback = check })
+  -- diffview moves focus without window events: check again once it has settled
+  vim.api.nvim_create_autocmd("User", {
+    pattern = { "DiffviewViewEnter", "DiffviewViewOpened", "DiffviewViewPostLayout" },
+    callback = function() for _, ms in ipairs({ 50, 300, 800 }) do vim.defer_fn(check, ms) end end,
   })
   vim.api.nvim_create_autocmd({ "VimLeavePre", "VimSuspend" }, {
     callback = function() if saved then vim.o.guicursor = saved end end,
@@ -107,3 +114,40 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.opt_local.spell = require("usersettings").get("spell")
   end,
 })
+
+-- Diff colours like VS Code: clear red for removed, green for added, no underlines; works with any theme
+do
+  local function blend(fg, bg, a)
+    local function ch(c, s) return tonumber(c:sub(s, s + 1), 16) end
+    local r = {}
+    for _, s in ipairs({ 2, 4, 6 }) do r[#r + 1] = math.floor(ch(fg, s) * a + ch(bg, s) * (1 - a) + 0.5) end
+    return string.format("#%02x%02x%02x", r[1], r[2], r[3])
+  end
+  local function set()
+    local n = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
+    local bg = n.bg and string.format("#%06x", n.bg) or "#1e1e2e"
+    local red, green = "#f14c4c", "#4ec96a"
+    local hl = vim.api.nvim_set_hl
+    hl(0, "DiffAdd", { bg = blend(green, bg, 0.18) })
+    hl(0, "DiffDelete", { bg = blend(red, bg, 0.22), fg = blend(red, bg, 0.45) })
+    hl(0, "DiffChange", { bg = blend(red, bg, 0.12) })
+    hl(0, "DiffText", { bg = blend(red, bg, 0.35) })
+    hl(0, "DiffviewDiffAdd", { bg = blend(green, bg, 0.18) })
+    hl(0, "DiffviewDiffAddAsDelete", { bg = blend(red, bg, 0.22) })
+    hl(0, "DiffviewDiffDelete", { bg = blend(red, bg, 0.10), fg = blend(red, bg, 0.35) })
+    hl(0, "DiffviewDiffDeleteDim", { fg = blend(red, bg, 0.35) })
+    hl(0, "DiffviewDiffChange", { bg = blend(red, bg, 0.12) })
+    hl(0, "DiffviewDiffText", { bg = blend(red, bg, 0.35) })
+  end
+  set()
+  vim.api.nvim_create_autocmd("ColorScheme", { callback = function() vim.schedule(set) end })
+  -- in diff windows only the line number marks the cursor line (no underline / bar over the changes)
+  vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter", "OptionSet" }, {
+    callback = function()
+      if vim.wo.diff then
+        vim.wo.cursorlineopt = "number"
+        vim.b.snacks_indent = false
+      end
+    end,
+  })
+end

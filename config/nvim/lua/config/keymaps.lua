@@ -52,6 +52,9 @@ end
 map("n", "<leader>gd", function()
   local tabs = diff_tabs()
   if #tabs > 0 then vim.api.nvim_set_current_tabpage(tabs[1]) else vim.cmd("DiffviewOpen") end
+  for _, ms in ipairs({ 200, 600, 1500, 3000 }) do
+    vim.defer_fn(function() if _G.HiddenCursorCheck then HiddenCursorCheck() end end, ms)
+  end
 end, { desc = "Diff: all changes" })
 map("n", "<leader>gD", function() DiffCloseAll() end, { desc = "Diff: close" })
 map("n", "<leader>gf", "<cmd>DiffviewFileHistory %<cr>", { desc = "File history" })
@@ -204,3 +207,14 @@ local function home()
 end
 map({ "n", "v" }, "<leader>h", home, { desc = "Home: explorer + code" })
 map("t", "<C-Space>h", home, { desc = "Home: explorer + code" })
+
+-- Ctrl+Backspace deletes the word before the cursor, Ctrl+Delete the word after it (like VS Code)
+map({ "i", "c" }, "<C-BS>", "<C-w>", { desc = "Delete word before" })
+map({ "i", "c" }, "<C-h>", "<C-w>", { desc = "Delete word before" }) -- terminals often send Ctrl+BS as Ctrl+H
+map("i", "<C-Del>", "<C-o>dw", { desc = "Delete word after" })
+
+-- Shift+Alt+F: format the file (or the selection), like VS Code
+local function format() LazyVim.format({ force = true }) end
+map({ "n", "v", "i" }, "<M-F>", format, { desc = "Format code" })
+map({ "n", "v", "i" }, "<M-S-f>", format, { desc = "Format code" })
+map({ "n", "v", "i" }, "<M-S-F>", format, { desc = "Format code" })
