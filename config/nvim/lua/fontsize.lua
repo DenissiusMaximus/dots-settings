@@ -14,7 +14,7 @@ local function delta() return require("usersettings").get("font_delta") or 0 end
 
 function M.change(d)
   if not sock then
-    if vim.env.WEZTERM_PANE then return end -- WezTerm changes the font size itself (Ctrl+= / Ctrl+- / Ctrl+wheel)
+    if vim.env.WEZTERM_PANE or vim.env.WT_SESSION then return end -- WezTerm / Windows Terminal change the font size themselves
     return vim.notify("Font size can be changed only when nvim runs in kitty", vim.log.levels.WARN)
   end
   local new = math.max(-8, math.min(30, delta() + d))

@@ -31,6 +31,11 @@ $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [En
 $llvm = 'C:\Program Files\LLVM\bin'
 if (Test-Path $llvm) {
     if ($env:Path -notlike "*$llvm*") { $env:Path += ";$llvm" }
+    # winget does not put LLVM on PATH, so clang would be missing in new windows
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if ($userPath -notlike "*$llvm*") {
+        [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ";$llvm"), 'User')
+    }
     [Environment]::SetEnvironmentVariable('CC', 'clang', 'User')   # used to build syntax parsers
     $env:CC = 'clang'
 }
@@ -61,6 +66,23 @@ $wez = Join-Path $HOME '.wezterm.lua'
 if (Test-Path $wez) { Copy-Item $wez "$wez.bak-$(Get-Date -Format yyyyMMdd-HHmmss)" }
 Copy-Item (Join-Path $src 'windows\wezterm.lua') $wez -Force
 Write-Host "  WezTerm config -> $wez"
+
+# Windows Terminal: Nerd Font by default, so icons are not shown as "?" when nvim is opened there
+$wt = Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json'
+if (Test-Path $wt) {
+    try {
+        $j = Get-Content $wt -Raw | ConvertFrom-Json
+        if (-not $j.profiles.defaults) { $j.profiles | Add-Member -NotePropertyName defaults -NotePropertyValue ([pscustomobject]@{}) -Force }
+        $d = $j.profiles.defaults
+        if (-not $d.font) { $d | Add-Member -NotePropertyName font -NotePropertyValue ([pscustomobject]@{}) -Force }
+        if ($d.font.face -ne 'JetBrainsMono Nerd Font') {
+            Copy-Item $wt "$wt.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
+            $d.font | Add-Member -NotePropertyName face -NotePropertyValue 'JetBrainsMono Nerd Font' -Force
+            $j | ConvertTo-Json -Depth 32 | Set-Content $wt -Encoding UTF8
+            Write-Host '  Windows Terminal font -> JetBrainsMono Nerd Font'
+        }
+    } catch { Write-Warning "Windows Terminal font was not set: $_" }
+}
 
 Step 'Installing Neovim plugins (takes a minute or two)'
 nvim --headless '+Lazy! restore' '+qa'
