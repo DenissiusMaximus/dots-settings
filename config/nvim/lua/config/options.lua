@@ -1,0 +1,11 @@
+vim.g.ai_cmp = false            -- Copilot as ghost text (like VS Code), not in the menu
+vim.g.lazyvim_picker = "snacks"
+vim.g.lazyvim_explorer = "neo-tree"
+local o = vim.opt
+o.mouse = "a"                   -- mouse everywhere
+o.mousemodel = "popup_setpos"   -- right click = context menu
+o.clipboard = "unnamedplus"     -- shared system clipboard
+o.relativenumber = false        -- plain line numbers
+o.wrap = false
+o.scrolloff = 6
+o.confirm = true
