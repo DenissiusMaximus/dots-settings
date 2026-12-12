@@ -52,16 +52,31 @@ return {
           if cb then cb(result) end
         end, buf)
       end
+      -- one reusable timer per buffer (a new defer_fn per keystroke leaked a stopped timer each time)
       local function schedule(buf, delay)
-        if timers[buf] then timers[buf]:stop() end
-        timers[buf] = vim.defer_fn(function() timers[buf] = nil; pull(buf) end, delay)
+        local t = timers[buf]
+        if not t then
+          t = vim.uv.new_timer()
+          timers[buf] = t
+        end
+        t:stop()
+        t:start(delay, 0, vim.schedule_wrap(function()
+          if not vim.api.nvim_buf_is_valid(buf) then
+            if not t:is_closing() then t:close() end
+            timers[buf] = nil
+            return
+          end
+          pull(buf)
+        end))
       end
       local function pull_all()
         for _, b in ipairs(vim.api.nvim_list_bufs()) do
           if vim.api.nvim_buf_is_loaded(b) and #vim.lsp.get_clients({ bufnr = b, name = "roslyn" }) > 0 then schedule(b, 200) end
         end
       end
+      local group = vim.api.nvim_create_augroup("roslyn_pull_diagnostics", { clear = true })
       vim.api.nvim_create_autocmd("LspAttach", {
+        group = group,
         callback = function(ev)
           local client = vim.lsp.get_client_by_id(ev.data.client_id)
           if not client or client.name ~= "roslyn" then return end
@@ -75,7 +90,11 @@ return {
             end)
           end
           vim.defer_fn(retry, 1500)
-          vim.api.nvim_create_autocmd({ "TextChanged", "InsertLeave", "BufWritePost", "BufEnter" }, {
+          -- TextChangedI too: diagnostics follow typing (update_in_insert), debounced by schedule();
+          -- the buffer's old autocmds are dropped first so a restarted Roslyn does not add a second set
+          vim.api.nvim_clear_autocmds({ group = group, buffer = ev.buf })
+          vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "InsertLeave", "BufWritePost", "BufEnter" }, {
+            group = group,
             buffer = ev.buf,
             callback = function(e) schedule(e.buf, 400) end,
           })

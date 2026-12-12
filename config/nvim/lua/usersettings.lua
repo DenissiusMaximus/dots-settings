@@ -48,7 +48,7 @@ function M.diagnostic_config()
     virtual_text = text and { spacing = 2, source = "if_many", prefix = "●", severity = { min = min } } or false,
     signs = { severity = { min = h == "all" and S.HINT or S.WARN } },
     severity_sort = true,
-    update_in_insert = false,
+    update_in_insert = true, -- like VS Code: a fixed error disappears while you type, not after Esc
     float = { border = "rounded", source = true },
   }
 end
