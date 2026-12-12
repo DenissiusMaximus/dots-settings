@@ -58,7 +58,13 @@ do
 end
 
 -- Run the current file (F5) / ask Claude Code (F6, same as Space a c)
-map({ "n", "i" }, "<F5>", function() require("runner").run() end, { desc = "Запустити файл (F5)" })
+map({ "n", "i", "t" }, "<F5>", function() require("runner").run() end, { desc = "Запустити проєкт (F5)" })
+map({ "n", "i", "t" }, "<S-F5>", function() require("runner").stop() end, { desc = "Зупинити (Shift+F5)" })
+map({ "n", "i", "t" }, "<F17>", function() require("runner").stop() end, { desc = "which_key_ignore" })
+map("n", "<leader>r", "", { desc = "+запуск" })
+map("n", "<leader>rr", function() require("runner").run() end, { desc = "Запустити проєкт" })
+map("n", "<leader>rs", function() require("runner").stop() end, { desc = "Зупинити" })
+map("n", "<leader>rc", function() require("runner").run({ choose = true }) end, { desc = "Вибрати, що запускати / своя команда" })
 map({ "n", "i", "t" }, "<F6>", "<cmd>ClaudeCode<cr>", { desc = "Claude Code (F6)" })
 
 -- Roll back changes (Claude's or your own) – easy-to-find names in the Space g menu
@@ -76,3 +82,14 @@ map({ "n", "i" }, "<F1>", function()
     keys = { q = "close", ["<Esc>"] = "close", ["й"] = "close" },
   })
 end, { desc = "Шпаргалка (F1)" })
+
+-- Settings menu (like Ctrl+, in VS Code)
+map({ "n", "i" }, "<C-,>", function() require("usersettings").menu() end, { desc = "Налаштування (Ctrl+,)" })
+map("n", "<leader>o", function() require("usersettings").menu() end, { desc = "Налаштування" })
+
+-- Git like VS Code Source Control
+map("n", "<leader>gs", function() require("gitui").panel() end, { desc = "Панель Git (зміни)" })
+map("n", "<leader>gc", function() require("gitui").commit() end, { desc = "Коміт (повідомлення пише Claude)" })
+map("n", "<leader>gb", function() require("gitui").branches() end, { desc = "Гілки: перейти / створити" })
+map("n", "<leader>gP", function() require("gitui").push() end, { desc = "Push" })
+map("n", "<leader>gu", function() require("gitui").pull() end, { desc = "Pull (оновити)" })

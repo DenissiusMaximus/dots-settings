@@ -12,3 +12,6 @@ o.confirm = true
 
 -- Commands also work in the Ukrainian layout (й = q, ш = i, ...)
 o.langmap = require("ualayout").langmap()
+
+-- No swap-file warnings: files are saved automatically instead (see autocmds.lua)
+o.swapfile = false

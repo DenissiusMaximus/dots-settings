@@ -1,0 +1,9 @@
+{
+  "autosave": true,
+  "completion_auto": true,
+  "copilot": true,
+  "explorer_on_start": true,
+  "hints": "normal",
+  "inlay_hints": false,
+  "line_text": true
+}

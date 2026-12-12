@@ -37,16 +37,52 @@ return {
     opts = { enhanced_diff_hl = true },
   },
 
-  -- Ctrl+Space = show suggestions, Enter = accept
+  -- Suggestions like in VS Code:
+  --   arrows choose, Enter / Tab accept, Esc closes, Ctrl+Space shows;
+  --   the text does not change while you move through the list.
+  --   Tab with no list open accepts the grey Copilot hint.
   {
     "saghen/blink.cmp",
-    opts = {
-      keymap = {
-        preset = "enter",
+    opts = function(_, opts)
+      local function menu_accept(cmp)
+        if cmp.is_menu_visible() then return cmp.select_and_accept() end
+      end
+      opts.keymap = {
+        preset = "none",
         ["<C-space>"] = { "show", "show_documentation", "hide_documentation" },
-      },
-      completion = { documentation = { auto_show = true } },
-    },
+        ["<Up>"] = { "select_prev", "fallback" },
+        ["<Down>"] = { "select_next", "fallback" },
+        ["<CR>"] = { "accept", "fallback" },
+        ["<Tab>"] = { menu_accept, LazyVim.cmp.map({ "snippet_forward", "ai_accept" }), "fallback" },
+        ["<S-Tab>"] = { "snippet_backward", "fallback" },
+        ["<Esc>"] = { "cancel", "fallback" },
+        ["<C-e>"] = { "cancel", "fallback" },
+        ["<PageUp>"] = { "scroll_documentation_up", "fallback" },
+        ["<PageDown>"] = { "scroll_documentation_down", "fallback" },
+      }
+      opts.completion = vim.tbl_deep_extend("force", opts.completion or {}, {
+        list = { selection = { preselect = true, auto_insert = false } },
+        documentation = { auto_show = true, auto_show_delay_ms = 200 },
+      })
+      -- command line (after : / Shift+Ж)
+      opts.cmdline = vim.tbl_deep_extend("force", opts.cmdline or {}, {
+        keymap = {
+          preset = "none",
+          ["<Up>"] = { "select_prev", "fallback" },
+          ["<Down>"] = { "select_next", "fallback" },
+          ["<Tab>"] = { "show_and_insert_or_accept_single", "select_next" },
+          ["<S-Tab>"] = { "select_prev", "fallback" },
+          ["<CR>"] = { "accept_and_enter", "fallback" },
+          ["<C-space>"] = { "show", "fallback" },
+          ["<Esc>"] = { "cancel", "fallback" },
+        },
+        completion = {
+          list = { selection = { preselect = false, auto_insert = false } },
+          menu = { auto_show = function() return vim.fn.getcmdtype() == ":" end },
+          ghost_text = { enabled = false },
+        },
+      })
+    end,
   },
 
   -- Explorer: wider, follows the current file, shows hidden files
@@ -54,6 +90,33 @@ return {
     "nvim-neo-tree/neo-tree.nvim",
     opts = {
       window = { width = 32 },
+      -- clickable tabs on top: Files | Git
+      source_selector = {
+        winbar = true,
+        sources = {
+          { source = "filesystem", display_name = " 󰉓 Файли " },
+          { source = "git_status", display_name = " 󰊢 Git " },
+        },
+      },
+      git_status = {
+        window = {
+          mappings = {
+            ["+"] = "git_add_file",
+            ["-"] = "git_unstage_file",
+            ["A"] = "git_add_all",
+            ["u"] = "git_unstage_file",
+            ["x"] = "git_revert_file",
+            ["c"] = function() require("gitui").commit() end,
+            ["p"] = function() require("gitui").push() end,
+            ["P"] = function() require("gitui").pull() end,
+            ["b"] = function() require("gitui").branches() end,
+            ["d"] = function(state)
+              local node = state.tree:get_node()
+              if node and node.type == "file" then vim.cmd("DiffviewOpen -- " .. vim.fn.fnameescape(node.path)) end
+            end,
+          },
+        },
+      },
       filesystem = {
         follow_current_file = { enabled = true },
         filtered_items = { visible = true, hide_dotfiles = false, hide_gitignored = false },
@@ -71,6 +134,9 @@ return {
       },
     },
   },
+
+  -- Tab bar always visible (even with one file)
+  { "akinsho/bufferline.nvim", opts = { options = { always_show_bufferline = true } } },
 
   -- Hint menu pops up quickly
   {

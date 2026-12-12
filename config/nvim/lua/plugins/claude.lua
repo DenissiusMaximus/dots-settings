@@ -3,6 +3,7 @@
 return {
   {
     "coder/claudecode.nvim",
+    cmd = { "ClaudeCode", "ClaudeCodeFocus", "ClaudeCodeAdd", "ClaudeCodeSend", "ClaudeCodeTreeAdd", "ClaudeCodeDiffAccept", "ClaudeCodeDiffDeny" },
     opts = { terminal = { split_side = "right", split_width_percentage = 0.38 } },
     config = function(_, opts)
       require("claudecode").setup(opts)
