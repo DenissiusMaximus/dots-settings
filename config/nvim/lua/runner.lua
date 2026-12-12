@@ -9,6 +9,11 @@
 local M = {}
 local uv = vim.uv or vim.loop
 local state_file = vim.fn.stdpath("data") .. "/runner.json"
+local WIN = vim.fn.has("win32") == 1
+-- Windows: "python3" is only the Microsoft Store stub, and a venv keeps python in Scripts\
+local PYTHON = WIN and "python" or "python3"
+local VENV_BIN = WIN and "Scripts" or "bin"
+local VENV_PY = VENV_BIN .. (WIN and "/python.exe" or "/python")
 
 -- ---------- helpers ----------
 local function read(path)
@@ -31,11 +36,12 @@ end
 local function save_state(t) vim.fn.writefile({ vim.json.encode(t) }, state_file) end
 
 -- walk up from dir, return first dir where fn(dir) is truthy
+local HOME = vim.env.HOME and vim.fs.normalize(vim.env.HOME) -- C:\Users\x on Windows, parents() gives C:/Users/x
 local function up(dir, fn)
   for d in vim.fs.parents(join(dir, "x")) do
     local r = fn(d)
     if r then return d, r end
-    if d == vim.env.HOME or d == "/" then break end
+    if d == HOME or d == "/" then break end
   end
 end
 
@@ -148,8 +154,11 @@ local function python_target(file)
     for _, m in ipairs(markers) do if exists(join(d, m)) then return true end end
   end)
   if not root then return nil end
-  local py = (exists(join(root, ".venv/bin/python")) and join(root, ".venv/bin/python"))
-    or (exists(join(root, "venv/bin/python")) and join(root, "venv/bin/python")) or "python3"
+  local py = PYTHON
+  for _, v in ipairs({ ".venv", "venv" }) do
+    local exe = join(root, v, VENV_PY)
+    if exists(exe) then py = exe break end
+  end
   local prefix = (exists(join(root, "uv.lock")) and has("uv")) and { "uv", "run" } or {}
   local function c(...) return vim.list_extend(vim.deepcopy(prefix), { ... }) end
   local P = #prefix > 0 and "python" or py
@@ -162,7 +171,7 @@ local function python_target(file)
   local scripts = pyproject:match("%[project%.scripts%]([^%[]*)")
   if scripts then
     for name in scripts:gmatch("\n%s*([%w_%-]+)%s*=") do
-      table.insert(choices, { name = "script " .. name, cmd = #prefix > 0 and c(name) or { join(root, ".venv/bin", name) } })
+      table.insert(choices, { name = "script " .. name, cmd = #prefix > 0 and c(name) or { join(root, ".venv", VENV_BIN, name) } })
     end
   end
   for _, pkgmain in ipairs(glob(root, "*/__main__.py")) do
@@ -186,8 +195,19 @@ local function make_target(file)
 end
 
 -- ---------- single file fallback ----------
+-- C / C++: compile into a temp file and run it (Windows: clang from LLVM, there is no sh / cc)
+local function compile_and_run(cc, f)
+  local o = vim.fn.tempname() .. ".exe"
+  if WIN then
+    local function q(s) return "'" .. s:gsub("'", "''") .. "'" end
+    return { vim.o.shell, "-NoProfile", "-Command", ("& %s %s -o %s; if ($?) { & %s }"):format(cc, q(f), q(o), q(o)) }
+  end
+  local q = vim.fn.shellescape
+  return { "sh", "-c", ("%s %s -o %s && %s"):format(cc, q(f), q(o), q(o)) }
+end
+
 local single = {
-  python = function(f) return { "python3", f } end,
+  python = function(f) return { PYTHON, f } end,
   javascript = function(f) return { "node", f } end,
   typescript = function(f) return { "node", f } end,
   sh = function(f) return { "bash", f } end,
@@ -196,8 +216,8 @@ local single = {
   fish = function(f) return { "fish", f } end,
   lua = function(f) return { "nvim", "-l", f } end,
   php = function(f) return { "php", f } end,
-  c = function(f) local o = vim.fn.tempname() .. ".exe"; return { "sh", "-c", ("cc %q -o %q && %q"):format(f, o, o) } end,
-  cpp = function(f) local o = vim.fn.tempname() .. ".exe"; return { "sh", "-c", ("c++ %q -o %q && %q"):format(f, o, o) } end,
+  c = function(f) return compile_and_run(WIN and "clang" or "cc", f) end,
+  cpp = function(f) return compile_and_run(WIN and "clang++" or "c++", f) end,
   cs = function(f) return { "dotnet", "run", f } end, -- .NET 10 file-based apps
 }
 
@@ -235,19 +255,14 @@ local P = { win = nil, tabs = {}, cur = 0, collapsed = false }
 local FULL, SMALL = 0.3, 2
 local running_label
 
-local WIN = vim.fn.has("win32") == 1
-local function alive(pid) return pid and vim.uv.kill(pid, 0) == 0 end
+local function alive(pid) return pid and uv.kill(pid, 0) == 0 end
+-- the whole process tree under pid; built into nvim (no PowerShell / pgrep process per level)
 local function children(pid, out)
   out = out or {}
-  local list = WIN and { "powershell", "-NoProfile", "-Command",
-    ("Get-CimInstance Win32_Process -Filter 'ParentProcessId=%d' | ForEach-Object { $_.ProcessId }"):format(pid) }
-    or { "pgrep", "-P", tostring(pid) }
-  local ok, kids = pcall(vim.fn.systemlist, list)
-  if ok and vim.v.shell_error == 0 then
-    for _, k in ipairs(kids) do
-      local n = tonumber(k)
-      if n then table.insert(out, n); children(n, out) end
-    end
+  local ok, kids = pcall(vim.api.nvim_get_proc_children, pid)
+  for _, n in ipairs(ok and kids or {}) do
+    table.insert(out, n)
+    children(n, out)
   end
   return out
 end
@@ -323,8 +338,9 @@ local function remove(buf)
         if win_ok() then pcall(vim.api.nvim_win_close, P.win, true) end
         P.win, P.cur = nil, 0
       else
-        P.cur = math.min(P.cur, #P.tabs)
-        if P.cur >= i and P.cur > 1 and P.cur ~= #P.tabs then P.cur = P.cur - 1 end
+        -- keep the same tab selected; if it was the closed one, take its right neighbour (or the last)
+        if P.cur > i then P.cur = P.cur - 1 end
+        P.cur = math.max(1, math.min(P.cur, #P.tabs))
         if win_ok() then vim.api.nvim_win_set_buf(P.win, P.tabs[P.cur].buf) end
       end
       vim.schedule(function() if vim.api.nvim_buf_is_valid(buf) then pcall(vim.api.nvim_buf_delete, buf, { force = true }) end end)
@@ -407,8 +423,8 @@ function M.panel_toggle()
   if win_ok() then
     if vim.api.nvim_get_current_win() == P.win then
       leave_panel()
-      vim.api.nvim_win_close(P.win, true)
-      P.win = nil
+      pcall(vim.api.nvim_win_close, P.win, true) -- fails only when it is the last window
+      if not win_ok() then P.win = nil end
     else
       vim.api.nvim_set_current_win(P.win)
       vim.cmd("startinsert")
@@ -432,11 +448,11 @@ function M.stop(quiet)
     if not vim.wait(2000, gone, 50) then
       for i2 = #kids, 1, -1 do
         if alive(kids[i2]) then
-          if WIN then vim.fn.system({ "taskkill", "/PID", tostring(kids[i2]), "/T", "/F" }) else pcall(vim.uv.kill, kids[i2], "sigterm") end
+          if WIN then vim.fn.system({ "taskkill", "/PID", tostring(kids[i2]), "/T", "/F" }) else pcall(uv.kill, kids[i2], "sigterm") end
         end
       end
       if not vim.wait(1500, gone, 50) then
-        for _, p in ipairs(kids) do if alive(p) then pcall(vim.uv.kill, p, "sigkill") end end
+        for _, p in ipairs(kids) do if alive(p) then pcall(uv.kill, p, "sigkill") end end
       end
     end
   end
