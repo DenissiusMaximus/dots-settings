@@ -41,6 +41,8 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - **F2** — rename everywhere
 - **Shift+Alt+F** — format the file,  **Ctrl+Backspace / Ctrl+Delete** — delete a word
 - **Ctrl+.** — fixes and suggestions: simplify, modernize, add using/import
+- Long lines wrap on screen (word wrap, the file itself is not changed), also in diffs;
+  ↑ / ↓ move by screen lines. Off / on — **Ctrl+,** (Word wrap), in one window — **Space u w**
 - Errors are underlined red, warnings yellow, suggestions faintly
   (how many suggestions to show — in settings **Ctrl+,**)
 - **Space c f** — format file,  **Space x x** — list of all problems

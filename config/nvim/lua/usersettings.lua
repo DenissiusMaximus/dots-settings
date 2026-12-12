@@ -15,6 +15,7 @@ M.defaults = {
   spell = false,             -- spell check in text / markdown / commit messages
   markdown_lint = false,     -- markdownlint style warnings in .md files
   font_delta = 0,            -- editor font size change in pt (Ctrl+= / Ctrl+- / Ctrl+0)
+  wrap = true,               -- soft wrap: long lines continue below (on screen only, like VS Code "word wrap")
 }
 
 local cache
@@ -38,6 +39,24 @@ function M.set(k, v)
   M.apply(k)
 end
 
+-- ---------- word wrap ----------
+-- everywhere (code, diffs on both sides, git views, lists) except UIs with a fixed layout and terminals;
+-- floating windows keep their own setting (hover docs wrap already)
+local nowrap_ft = {
+  ["neo-tree"] = true, DiffviewFiles = true, DiffviewFileHistory = true, lazy = true, mason = true,
+  which_key = true, snacks_dashboard = true, snacks_picker_list = true, snacks_picker_input = true,
+  snacks_layout_box = true,
+}
+local text_ft = { text = true, plaintex = true, typst = true, gitcommit = true, markdown = true }
+function M.wrap_win(win)
+  win = win or vim.api.nvim_get_current_win()
+  if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_config(win).relative ~= "" then return end
+  local buf = vim.api.nvim_win_get_buf(win)
+  local ft = vim.bo[buf].filetype
+  local on = vim.bo[buf].buftype ~= "terminal" and not nowrap_ft[ft] and (M.get("wrap") or text_ft[ft] == true)
+  vim.wo[win].wrap = on
+end
+
 -- ---------- applying ----------
 local S = vim.diagnostic.severity
 function M.diagnostic_config()
@@ -55,6 +74,10 @@ end
 
 function M.apply(k)
   if not k or k == "hints" or k == "line_text" then vim.diagnostic.config(M.diagnostic_config()) end
+  if not k or k == "wrap" then
+    vim.o.wrap = M.get("wrap")
+    for _, w in ipairs(vim.api.nvim_list_wins()) do M.wrap_win(w) end
+  end
   if not k or k == "inlay_hints" then pcall(vim.lsp.inlay_hint.enable, M.get("inlay_hints")) end
   if not k or k == "spell" then
     for _, w in ipairs(vim.api.nvim_list_wins()) do
@@ -90,6 +113,7 @@ local items = {
   { key = "inlay_hints", label = "Inlay type hints" },
   { key = "copilot", label = "Copilot (grey suggestions)" },
   { key = "completion_auto", label = "Completion list pops up automatically" },
+  { key = "wrap", label = "Word wrap (long lines continue below)" },
   { key = "autosave", label = "Auto save" },
   { key = "explorer_on_start", label = "Explorer on start" },
   { key = "spell", label = "Spell check in text / markdown" },

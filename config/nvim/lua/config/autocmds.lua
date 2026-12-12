@@ -103,15 +103,34 @@ vim.api.nvim_create_autocmd("User", {
 -- Editor font size (kitty), see lua/fontsize.lua
 require("fontsize").setup()
 
--- Text files: soft wrap always, spell check only if enabled in settings (LazyVim turns it on by default)
+-- Text files: spell check only if enabled in settings (LazyVim turns it on by default)
 pcall(vim.api.nvim_del_augroup_by_name, "lazyvim_wrap_spell")
 vim.api.nvim_create_autocmd("FileType", {
   pattern = { "text", "plaintex", "typst", "gitcommit", "markdown" },
-  callback = function()
-    vim.opt_local.wrap = true
-    vim.opt_local.spell = require("usersettings").get("spell")
-  end,
+  callback = function() vim.opt_local.spell = require("usersettings").get("spell") end,
 })
+
+-- Word wrap (setting in Ctrl+,): on in every window except the explorer, terminals and fixed-layout
+-- plugin UIs, see usersettings.wrap_win. Not on WinEnter, so Space u w in a window is kept
+do
+  local function wrap_buf(ev)
+    for _, w in ipairs(vim.fn.win_findbuf(ev.buf)) do require("usersettings").wrap_win(w) end
+  end
+  vim.api.nvim_create_autocmd({ "BufWinEnter", "FileType", "TermOpen" }, { callback = wrap_buf })
+  -- entering diff mode (diffview, :diffthis) turned wrap off in older setups; both sides wrap
+  vim.api.nvim_create_autocmd("OptionSet", {
+    pattern = "diff",
+    callback = function() require("usersettings").wrap_win() end,
+  })
+  vim.api.nvim_create_autocmd("User", {
+    pattern = { "DiffviewViewOpened", "DiffviewViewPostLayout" },
+    callback = function()
+      vim.schedule(function()
+        for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do require("usersettings").wrap_win(w) end
+      end)
+    end,
+  })
+end
 
 -- Diff colours like VS Code: clear red for removed, green for added, no underlines; works with any theme
 do

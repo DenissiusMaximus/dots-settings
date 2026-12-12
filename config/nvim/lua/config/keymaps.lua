@@ -42,6 +42,9 @@ map("t", "<C-PageUp>", function() require("runner").next_tab(-1) end, { desc = "
 map({ "n", "i" }, "<F2>", vim.lsp.buf.rename, { desc = "Rename symbol" })
 map("n", "<F12>", vim.lsp.buf.definition, { desc = "Go to definition" })
 map({ "n", "i" }, "<C-.>", vim.lsp.buf.code_action, { desc = "Quick fix" })
+-- with word wrap the arrows in insert mode move by screen lines too (LazyVim does it for normal / visual)
+map("i", "<Down>", "<Cmd>normal! gj<CR>", { desc = "Down (screen line)" })
+map("i", "<Up>", "<Cmd>normal! gk<CR>", { desc = "Up (screen line)" })
 map("v", "<Tab>", if_editable(">gv"), { expr = true, desc = "Indent" })
 map("v", "<S-Tab>", if_editable("<gv"), { expr = true, desc = "Unindent" })
 -- Diff

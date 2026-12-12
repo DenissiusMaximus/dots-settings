@@ -7,6 +7,15 @@ o.clipboard = "unnamedplus"     -- shared system clipboard (LazyVim turns it off
 o.relativenumber = false        -- plain line numbers
 o.scrolloff = 6
 
+-- Soft wrap like VS Code "word wrap: on": long lines continue below on screen only (no line breaks
+-- are inserted), split at word boundaries, the continuation keeps the indent and starts with ↪.
+-- Switch in Ctrl+, (Word wrap) or per window with Space u w; diff mode keeps it (followwrap).
+o.wrap = require("usersettings").get("wrap")
+o.linebreak = true
+o.breakindent = true
+o.showbreak = "↪ "
+o.diffopt:append("followwrap")
+
 -- Commands also work in the Ukrainian layout (й = q, ш = i, ...)
 o.langmap = require("ualayout").langmap()
 
