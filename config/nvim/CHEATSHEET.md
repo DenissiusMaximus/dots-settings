@@ -1,86 +1,92 @@
-# Шпаргалка nvim  (F1 відкриває, q або Esc закриває)
+# nvim cheat sheet  (F1 opens, q or Esc closes)
 
-Усе працює і в англійській, і в українській розкладці.
-Забув клавішу → натисни **Пробіл** і почекай: з'явиться меню з усіма командами.
+Everything works in both the English and the Ukrainian layout.
+Forgot a key → press **Space** and wait: a menu with all commands appears.
 
-## Головне правило
-- **i** — писати текст (унизу INSERT)
-- **Esc** — назад у режим команд (унизу NORMAL)
-- Файли зберігаються самі (автозбереження), **Ctrl+S** — зберегти вручну
-- **Ctrl+Q** — вийти,  **Ctrl+Z / Ctrl+Y** — скасувати / повернути
-- **Ctrl+,** або **Пробіл o** — налаштування (поради, Copilot, автозбереження, тема…)
-- Мишка працює всюди: клік, виділення, прокрутка, правий клік — меню
+## The one rule
+- **i** — type text (INSERT at the bottom)
+- **Esc** — back to command mode (NORMAL at the bottom)
+- Files save themselves (auto save), **Ctrl+S** — save manually
+- **Ctrl+Q** — quit,  **Ctrl+Z / Ctrl+Y** — undo / redo
+- **Ctrl+,** or **Space o** — settings (suggestions, Copilot, auto save, font, theme…)
+- The mouse works everywhere: click, select, scroll, right click — menu
 
-## Відкрити проєкт і файли
-- `nvim .` у папці проєкту — відкрити цю папку
-- **Пробіл f p** — недавні проєкти
-- **Ctrl+P** — знайти файл за назвою
-- **Пробіл /** — шукати текст у всьому проєкті,  **Ctrl+F** — у поточному файлі
-- **Shift+L / Shift+H** або **Ctrl+Tab** — наступна / попередня вкладка,  **Ctrl+W** — закрити вкладку
+## Font size
+- **Ctrl+=** / **Ctrl+-** — bigger / smaller,  **Ctrl+0** — default
+- **Ctrl + mouse wheel** — the same
+- Only the nvim window changes; the size is remembered
 
-## Провідник (зліва)
-- **Ctrl+B** — сховати / показати,  **Ctrl+H** — перейти в нього,  **Ctrl+L** — назад у код
-- **Enter** — відкрити,  **a** — новий файл (`папка/` — нова папка),  **r** — перейменувати
-- **d** — видалити,  **c** — копіювати,  **m** — перемістити,  **?** — усі клавіші
+## Open a project and files
+- `nvim .` in the project folder — open this folder
+- **Space f p** — recent projects
+- **Ctrl+P** — find a file by name
+- **Space /** — search text in the whole project,  **Ctrl+F** — in the current file
+- **Shift+L / Shift+H** or **Ctrl+Tab** — next / previous tab,  **Ctrl+W** — close tab
 
-## Писати код
-- Сірий текст — підказка Copilot: **Tab** прийняти, **Alt+] / Alt+[** інші варіанти
-  (перший раз увійти: `:Copilot auth`)
-- Список підказок: **↑ / ↓** — вибрати, **Enter** або **Tab** — прийняти, **Esc** — закрити,
-  **Ctrl+Space** — показати вручну. Поки гортаєш, текст не змінюється
-- **Ctrl+/** — закоментувати рядок,  **Tab / Shift+Tab** у виділенні — відступ
-- **F12** або **g d** — перейти до визначення,  **K** — опис того, що під курсором
-- **F2** — перейменувати змінну всюди
-- **Ctrl+.** — виправлення та поради: «спростити», «записати по-сучасному», додати using/import
-- Помилки підкреслені червоним, попередження жовтим, поради — ледь помітно
-  (скільки порад показувати — у налаштуваннях **Ctrl+,**)
-- **Пробіл c f** — відформатувати файл,  **Пробіл x x** — список усіх помилок
+## Explorer (left)
+- **Ctrl+B** — hide / show,  **Ctrl+H** — go to it,  **Ctrl+L** — back to the code
+- Tabs on top: **Files | Git** — click, or **<** / **>** inside the explorer
+- **Enter** — open,  **a** — new file (`folder/` — new folder),  **r** — rename
+- **d** — delete,  **c** — copy,  **m** — move,  **?** — all keys
 
-## Запуск програм
-- **F5** — запустити **проєкт**, до якого належить файл (не лише сам файл):
-  - .NET — солюшн (.sln/.slnx): запускає програму (Exe/Web/Worker), бібліотеки й тести пропускає;
-    якщо програм кілька — ту, до якої належить файл, або спитає й запам'ятає
-  - Rust — `cargo run` (з бібліотеки workspace — програму workspace)
-  - TS/JS — `npm run dev` / `start` (або pnpm/yarn/bun за lock-файлом)
-  - Python — `main.py` / `app.py` / Django `runserver` / `__main__` (з .venv, якщо є)
-  - інакше — сам файл
-- **Shift+F5** — зупинити,  **Пробіл r c** — вибрати інше, що запускати, або своя команда
-- **Ctrl+`** — термінал знизу (натисни ще раз, щоб сховати)
+## Writing code
+- Completion list: **↑ / ↓** — choose, **Enter** or **Tab** — accept, **Esc** — close,
+  **Ctrl+Space** — show it manually. Moving through the list does not change the text
+- Grey text — Copilot suggestion: **Tab** accept, **Alt+] / Alt+[** other variants
+  (first time: `:Copilot auth`)
+- **Ctrl+/** — comment line,  **Tab / Shift+Tab** on a selection — indent
+- **F12** or **g d** — go to definition,  **K** — info about the thing under the cursor
+- **F2** — rename everywhere
+- **Ctrl+.** — fixes and suggestions: simplify, modernize, add using/import
+- Errors are underlined red, warnings yellow, suggestions faintly
+  (how many suggestions to show — in settings **Ctrl+,**)
+- **Space c f** — format file,  **Space x x** — list of all problems
+
+## Running
+- **F5** — run the **project** the file belongs to (not just the file):
+  - .NET — the solution (.sln/.slnx): runs the program (Exe/Web/Worker), skips libraries
+    and tests; several programs — the one the file belongs to, or asks once and remembers
+  - Rust — `cargo run` (from a workspace library — the workspace program)
+  - TS/JS — `npm run dev` / `start` (or pnpm/yarn/bun by lock file)
+  - Python — `main.py` / `app.py` / Django `runserver` / `__main__` (with .venv if present)
+  - otherwise — the file itself
+- **Shift+F5** — stop,  **Space r c** — choose something else to run, or a custom command
+- **Ctrl+`** — terminal at the bottom (press again to hide)
 
 ## Claude Code
-- **F6** або **Пробіл a c** — відкрити / сховати Claude праворуч
-- Правки Claude застосовуються одразу; переглянути й відкотити — див. «Зміни (диф)»
-- **Пробіл a b** — дати Claude поточний файл,  виділи код і **Пробіл a s** — надіслати виділене
-- **Пробіл a r** — продовжити минулу розмову
+- **F6** or **Space a c** — open / hide Claude on the right
+- Claude's edits are applied right away; review and roll back — see "Changes (diff)"
+- **Space a b** — give Claude the current file,  select code and **Space a s** — send selection
+- **Space a r** — resume the previous conversation
 
-## Git (як Source Control у VS Code)
-- Угорі провідника вкладки **Файли | Git** — клацни мишкою, або **Пробіл g s**
-- У вкладці Git (список змінених файлів):
-  - **+** — додати файл у коміт,  **-** — прибрати,  **A** — додати все
-  - **Enter** — відкрити файл,  **d** — диф файлу,  **x** — відкотити файл
-  - **c** — коміт,  **p** — push,  **P** — pull,  **b** — гілки
-- **Пробіл g c** — коміт: Claude пише повідомлення за твоїми змінами, ти правиш,
-  **Ctrl+S** — закомітити, **Ctrl+P** — закомітити й запушити, **Esc** — скасувати
-  (нічого не додано — запропонує додати все; мова й Claude вмикаються в **Ctrl+,**)
-- **Пробіл g b** — гілки: перейти на іншу або «+ Нова гілка…»
-- **Пробіл g P** — push,  **Пробіл g u** — pull
-- **Пробіл g g** — lazygit (усе одразу: історія, rebase, stash…; **q** — вийти)
+## Git (like Source Control in VS Code)
+- **Git** tab on top of the explorer — click it, or **Space g s**
+- In the Git tab (list of changed files):
+  - **+** — stage file,  **-** — unstage,  **A** — stage all
+  - **Enter** — open file,  **d** — file diff,  **x** — revert file
+  - **c** — commit,  **p** — push,  **P** — pull,  **b** — branches
+- **Space g c** — commit: Claude writes the message from your changes, you edit it,
+  **Ctrl+S** — commit, **Ctrl+P** — commit and push, **Esc** — cancel
+  (nothing staged — offers to stage everything; language and Claude are in **Ctrl+,**)
+- **Space g b** — branches: switch or "+ New branch…"
+- **Space g P** — push,  **Space g u** — pull
+- **Space g g** — lazygit (everything: history, rebase, stash…; **q** — quit)
 
-## Зміни (диф)
-- Зліва від рядків смужки: зелена — додано, синя — змінено, червона — видалено
-- **Пробіл g d** — усі зміни проєкту поруч (було | стало),  **Пробіл g D** — закрити
-  - у списку файлів: **X** — відкотити файл,  **-** — додати в коміт
-- **Пробіл g v** — показати зміну під курсором
-- **Пробіл g r** — відкотити шматок під курсором,  **Пробіл g R** — відкотити весь файл
-- **] h / [ h** — наступна / попередня зміна
-- **Пробіл g f** — історія поточного файлу
+## Changes (diff)
+- Bars left of the lines: green — added, blue — changed, red — deleted
+- **Space g d** — all project changes side by side (before | after),  **Space g D** — close
+  - in the file list: **X** — revert file,  **-** — stage
+- **Space g v** — preview the change under the cursor
+- **Space g r** — revert the hunk under the cursor,  **Space g R** — revert the whole file
+- **] h / [ h** — next / previous change
+- **Space g f** — history of the current file
 
-## Тема
-- **Пробіл u t**, `:Theme` або в налаштуваннях — вибрати тему (Системна, Monokai Pro, Catppuccin, Tokyo Night…)
-- «Системна» бере кольори робочого столу і змінюється разом із ним; вибір запам'ятовується
+## Theme
+- **Space u t**, `:Theme` or in settings — choose a theme (System, Monokai Pro, Catppuccin, Tokyo Night…)
+- "System" uses the desktop colours and follows them; the choice is remembered
 
-## Якщо щось пішло не так
-- Незрозуміле вікно — **Esc** або **q**
-- Застряг у терміналі — **Esc** двічі, потім **Ctrl+L / Ctrl+H**
-- Вийти без збереження — `:q!` (або `:й!`)
-- Оновити плагіни — `:Lazy` → **U**,  мовні сервери — `:Mason`
+## If something goes wrong
+- Strange window — **Esc** or **q**
+- Stuck in a terminal — **Esc** twice, then **Ctrl+L / Ctrl+H**
+- Quit without saving — `:q!` (or `:й!`)
+- Update plugins — `:Lazy` → **U**,  language servers — `:Mason`

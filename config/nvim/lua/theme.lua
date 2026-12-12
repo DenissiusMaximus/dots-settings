@@ -4,7 +4,7 @@ local state = vim.fn.stdpath("data") .. "/theme.txt"
 local scheme_file = vim.fn.expand("~/.local/state/caelestia/scheme.json")
 
 M.list = {
-  { "Системна (кольори робочого столу)", "system" },
+  { "System (desktop colours)", "system" },
   { "Monokai Pro", "monokai-pro" },
   { "Monokai Pro Classic", "monokai-pro-classic" },
   { "Monokai Pro Octagon", "monokai-pro-octagon" },
@@ -44,9 +44,9 @@ function M.system_palette()
 end
 
 function M.pick()
-  local items = vim.list_extend(vim.deepcopy(M.list), { { "Усі теми… (з попереднім переглядом)", "__all" } })
+  local items = vim.list_extend(vim.deepcopy(M.list), { { "All themes… (with preview)", "__all" } })
   vim.ui.select(items, {
-    prompt = "Тема",
+    prompt = "Theme",
     format_item = function(i) return (vim.g.colors_name == i[2] and "● " or "  ") .. i[1] end,
   }, function(choice)
     if not choice then return end
@@ -71,7 +71,7 @@ function M.setup()
       end
     end))
   end
-  vim.api.nvim_create_user_command("Theme", M.pick, { desc = "Вибрати тему" })
+  vim.api.nvim_create_user_command("Theme", M.pick, { desc = "Choose theme" })
 end
 
 return M

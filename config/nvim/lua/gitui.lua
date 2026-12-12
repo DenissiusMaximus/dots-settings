@@ -3,7 +3,7 @@ local M = {}
 
 local function root()
   local r = vim.fs.root(0, ".git") or vim.fs.root(vim.fn.getcwd(), ".git")
-  if not r then vim.notify("Тут немає git-репозиторію", vim.log.levels.WARN) end
+  if not r then vim.notify("Not a git repository", vim.log.levels.WARN) end
   return r
 end
 
@@ -48,11 +48,11 @@ local function generate(cwd, diff, cb)
     "Output only the commit message, no quotes, no code fences, no explanations.",
   }, "\n")
   if #diff > 80000 then diff = diff:sub(1, 80000) .. "\n[diff truncated]" end
-  local note = vim.notify("Claude пише повідомлення коміту…", vim.log.levels.INFO, { title = "Git", timeout = false })
+  local note = vim.notify("Claude is writing the commit message…", vim.log.levels.INFO, { title = "Git", timeout = false })
   vim.system({ "claude", "-p", "--model", "haiku", prompt }, { cwd = cwd, stdin = diff, text = true }, vim.schedule_wrap(function(r)
     pcall(function() Snacks.notifier.hide(note) end)
     if r.code ~= 0 then
-      vim.notify("Claude не зміг написати повідомлення:\n" .. (r.stderr or ""), vim.log.levels.WARN, { title = "Git" })
+      vim.notify("Claude could not write the message:\n" .. (r.stderr or ""), vim.log.levels.WARN, { title = "Git" })
       return cb("")
     end
     cb(vim.trim((r.stdout or ""):gsub("^```%w*\n", ""):gsub("\n```$", "")))
@@ -64,8 +64,8 @@ local function edit_message(cwd, msg, files)
   local win = Snacks.win({
     text = lines,
     width = 0.6, height = math.max(8, math.min(#lines + 6, 20)),
-    border = "rounded", title = " Коміт: " .. files .. " ",
-    footer = " Ctrl+S — закомітити   Ctrl+P — закомітити й запушити   Esc — скасувати ",
+    border = "rounded", title = " Commit: " .. files .. " ",
+    footer = " Ctrl+S — commit   Ctrl+P — commit & push   Esc — cancel ",
     footer_pos = "center",
     bo = { filetype = "gitcommit", modifiable = true, buftype = "nofile" },
     wo = { wrap = true, spell = false },
@@ -74,11 +74,11 @@ local function edit_message(cwd, msg, files)
   local function commit(push)
     local text = table.concat(vim.api.nvim_buf_get_lines(win.buf, 0, -1, false), "\n")
     text = vim.trim(text)
-    if text == "" then return vim.notify("Порожнє повідомлення — коміт скасовано", vim.log.levels.WARN) end
+    if text == "" then return vim.notify("Empty message — commit cancelled", vim.log.levels.WARN) end
     win:close()
     vim.cmd("stopinsert")
     local ok, out = git({ "commit", "-F", "-" }, cwd, text)
-    vim.notify(out, ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = ok and "Закомічено" or "Помилка коміту" })
+    vim.notify(out, ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = ok and "Committed" or "Commit failed" })
     refresh()
     if ok and push then M.push() end
   end
@@ -100,12 +100,12 @@ function M.commit()
     local _, names = git({ "diff", "--cached", "--name-only" }, cwd)
     local n = #vim.split(names, "\n", { trimempty = true })
     local _, diff = git({ "diff", "--cached" }, cwd)
-    generate(cwd, diff, function(msg) edit_message(cwd, msg, n .. (n == 1 and " файл" or " файл(и/ів)")) end)
+    generate(cwd, diff, function(msg) edit_message(cwd, msg, n .. (n == 1 and " file" or " files")) end)
   end
   if staged == "" then
     local _, changes = git({ "status", "--porcelain" }, cwd)
-    if changes == "" then return vim.notify("Немає змін для коміту", vim.log.levels.INFO, { title = "Git" }) end
-    vim.ui.select({ "Додати всі зміни й закомітити", "Скасувати (вибрати файли в панелі Git)" }, { prompt = "Нічого не додано до коміту" }, function(c, i)
+    if changes == "" then return vim.notify("Nothing to commit", vim.log.levels.INFO, { title = "Git" }) end
+    vim.ui.select({ "Stage all changes and commit", "Cancel (pick files in the Git panel)" }, { prompt = "Nothing is staged" }, function(c, i)
       if i ~= 1 then return end
       git({ "add", "-A" }, cwd)
       refresh()
@@ -121,7 +121,7 @@ function M.branches()
   local cwd = root(); if not cwd then return end
   local _, cur = git({ "branch", "--show-current" }, cwd)
   local _, out = git({ "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads", "refs/remotes" }, cwd)
-  local items = { { name = "+ Нова гілка…", new = true } }
+  local items = { { name = "+ New branch…", new = true } }
   local seen = {}
   for b in out:gmatch("[^\n]+") do
     local short = b:gsub("^origin/", "")
@@ -131,21 +131,21 @@ function M.branches()
     end
   end
   vim.ui.select(items, {
-    prompt = "Гілка (зараз: " .. cur .. ")",
-    format_item = function(i) return (i.current and "● " or "  ") .. i.name .. (i.remote and "  (з origin)" or "") end,
+    prompt = "Branch (current: " .. cur .. ")",
+    format_item = function(i) return (i.current and "● " or "  ") .. i.name .. (i.remote and "  (origin)" or "") end,
   }, function(item)
     if not item then return end
     if item.new then
-      vim.ui.input({ prompt = "Назва нової гілки: " }, function(name)
+      vim.ui.input({ prompt = "New branch name: " }, function(name)
         if not name or name == "" then return end
         local ok, msg = git({ "switch", "-c", name }, cwd)
-        vim.notify(ok and ("Створено й перемкнено на " .. name) or msg, ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = "Git" })
+        vim.notify(ok and ("Created and switched to " .. name) or msg, ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = "Git" })
         refresh()
       end)
       return
     end
     local ok, msg = git({ "switch", item.name }, cwd)
-    vim.notify(ok and ("Перемкнено на " .. item.name) or msg, ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = "Git" })
+    vim.notify(ok and ("Switched to " .. item.name) or msg, ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = "Git" })
     refresh()
   end)
 end

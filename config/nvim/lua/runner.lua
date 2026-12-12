@@ -86,7 +86,7 @@ local function dotnet_target(file)
     choices = vim.tbl_map(function(p) return { name = vim.fn.fnamemodify(p, ":t:r"), cmd = cmd(p) } end, candidates),
     -- several runnable projects: the one the file belongs to, if it is runnable
     prefer = own and vim.tbl_contains(candidates, vim.fs.normalize(own)) and vim.fn.fnamemodify(own, ":t:r") or nil,
-    empty = "У солюшені немає проєкту, який можна запустити (Exe / Web / Worker)",
+    empty = "No runnable project in the solution (Exe / Web / Worker)",
     names = names,
   }
 end
@@ -136,7 +136,7 @@ local function node_target(file)
   end
   local main = ok and type(pkg) == "table" and pkg.main
   if main and exists(join(root, main)) then table.insert(choices, { name = "node " .. main, cmd = { "node", main } }) end
-  table.insert(choices, { name = "лише цей файл", cmd = { "node", file } })
+  table.insert(choices, { name = "this file only", cmd = { "node", file } })
   return { kind = "Node", root = root, label = (ok and pkg.name) or vim.fn.fnamemodify(root, ":t"), choices = choices }
 end
 
@@ -161,14 +161,14 @@ local function python_target(file)
   local scripts = pyproject:match("%[project%.scripts%]([^%[]*)")
   if scripts then
     for name in scripts:gmatch("\n%s*([%w_%-]+)%s*=") do
-      table.insert(choices, { name = "скрипт " .. name, cmd = #prefix > 0 and c(name) or { join(root, ".venv/bin", name) } })
+      table.insert(choices, { name = "script " .. name, cmd = #prefix > 0 and c(name) or { join(root, ".venv/bin", name) } })
     end
   end
   for _, pkgmain in ipairs(glob(root, "*/__main__.py")) do
     local mod = vim.fn.fnamemodify(pkgmain, ":h:t")
     table.insert(choices, { name = "-m " .. mod, cmd = c(P, "-m", mod) })
   end
-  table.insert(choices, { name = "лише цей файл", cmd = c(P, file) })
+  table.insert(choices, { name = "this file only", cmd = c(P, file) })
   return { kind = "Python", root = root, label = vim.fn.fnamemodify(root, ":t"), choices = choices }
 end
 
@@ -220,7 +220,7 @@ function M.detect(file, ft)
   local t = make_target(file)
   if t then return t end
   if single[ft] then
-    return { kind = "Файл", root = dirname(file), label = vim.fn.fnamemodify(file, ":t"), choices = { { name = "лише цей файл", cmd = single[ft](file) } } }
+    return { kind = "File", root = dirname(file), label = vim.fn.fnamemodify(file, ":t"), choices = { { name = "this file only", cmd = single[ft](file) } } }
   end
 end
 
@@ -237,7 +237,7 @@ end
 
 local function launch(t, choice)
   M.stop()
-  vim.notify(("▶ %s · %s\n%s"):format(t.kind, t.label, table.concat(choice.cmd, " ")), vim.log.levels.INFO, { title = "Запуск" })
+  vim.notify(("▶ %s · %s\n%s"):format(t.kind, t.label, table.concat(choice.cmd, " ")), vim.log.levels.INFO, { title = "Run" })
   term = Snacks.terminal(choice.cmd, {
     cwd = t.root,
     interactive = true,
@@ -248,7 +248,7 @@ end
 
 local function pick(t, cb)
   vim.ui.select(t.choices, {
-    prompt = t.kind .. " · " .. t.label .. ": що запускати?",
+    prompt = t.kind .. " · " .. t.label .. ": what to run?",
     format_item = function(c) return c.name .. "   " .. table.concat(c.cmd, " ") end,
   }, cb)
 end
@@ -258,14 +258,14 @@ function M.run(opts)
   vim.cmd("silent! wall")
   local t = M.detect()
   if not t then
-    return vim.notify("Не знайшов, що запускати для цього файлу. Space r c — задати свою команду.", vim.log.levels.WARN)
+    return vim.notify("Nothing to run for this file. Space r c — set your own command.", vim.log.levels.WARN)
   end
   local st = load_state()
   local saved = st[t.root]
   if saved and saved.custom and not opts.choose then
-    return launch(t, { name = "своя команда", cmd = { vim.o.shell, "-c", saved.custom } })
+    return launch(t, { name = "custom command", cmd = { vim.o.shell, "-c", saved.custom } })
   end
-  if #t.choices == 0 then return vim.notify(t.empty or "Нічого запускати", vim.log.levels.WARN) end
+  if #t.choices == 0 then return vim.notify(t.empty or "Nothing to run", vim.log.levels.WARN) end
   if not opts.choose then
     if saved and saved.choice then
       for _, c in ipairs(t.choices) do
@@ -280,15 +280,15 @@ function M.run(opts)
     if #t.choices == 1 or (t.kind ~= ".NET" and not t.ask) then return launch(t, t.choices[1]) end
   end
   local choices = vim.deepcopy(t.choices)
-  if opts.choose then table.insert(choices, { name = "✎ своя команда…", cmd = {}, custom = true }) end
+  if opts.choose then table.insert(choices, { name = "✎ custom command…", cmd = {}, custom = true }) end
   pick(vim.tbl_extend("force", t, { choices = choices }), function(c)
     if not c then return end
     if c.custom then
-      vim.ui.input({ prompt = "Команда (виконується в " .. vim.fn.fnamemodify(t.root, ":~") .. "): ", default = saved and saved.custom or "" }, function(cmd)
+      vim.ui.input({ prompt = "Command (runs in " .. vim.fn.fnamemodify(t.root, ":~") .. "): ", default = saved and saved.custom or "" }, function(cmd)
         if not cmd or cmd == "" then return end
         st[t.root] = { custom = cmd }
         save_state(st)
-        launch(t, { name = "своя команда", cmd = { vim.o.shell, "-c", cmd } })
+        launch(t, { name = "custom command", cmd = { vim.o.shell, "-c", cmd } })
       end)
       return
     end

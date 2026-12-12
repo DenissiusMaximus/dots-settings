@@ -1,9 +1,12 @@
 {
   "autosave": true,
+  "commit_ai": "claude",
+  "commit_lang": "en",
   "completion_auto": true,
   "copilot": true,
   "explorer_on_start": true,
-  "hints": "normal",
+  "font_delta": 0,
+  "hints": "off",
   "inlay_hints": false,
   "line_text": true
 }

@@ -30,9 +30,9 @@ map("v", "<S-Tab>", "<gv", { desc = "Unindent" })
 -- Diff
 map("n", "<leader>gd", "<cmd>DiffviewOpen<cr>", { desc = "Diff: all changes" })
 map("n", "<leader>gD", "<cmd>DiffviewClose<cr>", { desc = "Diff: close" })
-map("n", "<leader>gf", "<cmd>DiffviewFileHistory %<cr>", { desc = "Історія поточного файлу" })
+map("n", "<leader>gf", "<cmd>DiffviewFileHistory %<cr>", { desc = "File history" })
 -- Theme
-map("n", "<leader>ut", function() require("theme").pick() end, { desc = "Вибрати тему" })
+map("n", "<leader>ut", function() require("theme").pick() end, { desc = "Choose theme" })
 -- Quit like in VS Code (asks whether to save unsaved files)
 map({ "n", "i", "v" }, "<C-q>", "<cmd>qa<cr>", { desc = "Quit (Ctrl+Q)" })
 -- Commands after : in the Ukrainian layout: :й = :q, :ц = :w, :цй = :wq
@@ -58,38 +58,51 @@ do
 end
 
 -- Run the current file (F5) / ask Claude Code (F6, same as Space a c)
-map({ "n", "i", "t" }, "<F5>", function() require("runner").run() end, { desc = "Запустити проєкт (F5)" })
-map({ "n", "i", "t" }, "<S-F5>", function() require("runner").stop() end, { desc = "Зупинити (Shift+F5)" })
+map({ "n", "i", "t" }, "<F5>", function() require("runner").run() end, { desc = "Run project (F5)" })
+map({ "n", "i", "t" }, "<S-F5>", function() require("runner").stop() end, { desc = "Stop (Shift+F5)" })
 map({ "n", "i", "t" }, "<F17>", function() require("runner").stop() end, { desc = "which_key_ignore" })
-map("n", "<leader>r", "", { desc = "+запуск" })
-map("n", "<leader>rr", function() require("runner").run() end, { desc = "Запустити проєкт" })
-map("n", "<leader>rs", function() require("runner").stop() end, { desc = "Зупинити" })
-map("n", "<leader>rc", function() require("runner").run({ choose = true }) end, { desc = "Вибрати, що запускати / своя команда" })
+map("n", "<leader>r", "", { desc = "+run" })
+map("n", "<leader>rr", function() require("runner").run() end, { desc = "Run project" })
+map("n", "<leader>rs", function() require("runner").stop() end, { desc = "Stop" })
+map("n", "<leader>rc", function() require("runner").run({ choose = true }) end, { desc = "Choose what to run / custom command" })
 map({ "n", "i", "t" }, "<F6>", "<cmd>ClaudeCode<cr>", { desc = "Claude Code (F6)" })
 
 -- Roll back changes (Claude's or your own) – easy-to-find names in the Space g menu
-map("n", "<leader>gr", function() require("gitsigns").reset_hunk() end, { desc = "Відкотити шматок під курсором" })
-map("n", "<leader>gR", function() require("gitsigns").reset_buffer() end, { desc = "Відкотити весь файл" })
-map("n", "<leader>gv", function() require("gitsigns").preview_hunk_inline() end, { desc = "Показати зміну під курсором" })
+map("n", "<leader>gr", function() require("gitsigns").reset_hunk() end, { desc = "Revert hunk under cursor" })
+map("n", "<leader>gR", function() require("gitsigns").reset_buffer() end, { desc = "Revert whole file" })
+map("n", "<leader>gv", function() require("gitsigns").preview_hunk_inline() end, { desc = "Preview change under cursor" })
 
 -- F1: cheat sheet (q / Esc closes)
 map({ "n", "i" }, "<F1>", function()
   Snacks.win({
     file = vim.fn.stdpath("config") .. "/CHEATSHEET.md",
-    width = 0.7, height = 0.85, border = "rounded", title = " Шпаргалка ",
+    width = 0.7, height = 0.85, border = "rounded", title = " Cheat sheet ",
     wo = { wrap = true, conceallevel = 2, spell = false },
     bo = { modifiable = false, filetype = "markdown" },
     keys = { q = "close", ["<Esc>"] = "close", ["й"] = "close" },
   })
-end, { desc = "Шпаргалка (F1)" })
+end, { desc = "Cheat sheet (F1)" })
 
 -- Settings menu (like Ctrl+, in VS Code)
-map({ "n", "i" }, "<C-,>", function() require("usersettings").menu() end, { desc = "Налаштування (Ctrl+,)" })
-map("n", "<leader>o", function() require("usersettings").menu() end, { desc = "Налаштування" })
+map({ "n", "i" }, "<C-,>", function() require("usersettings").menu() end, { desc = "Settings (Ctrl+,)" })
+map("n", "<leader>o", function() require("usersettings").menu() end, { desc = "Settings" })
 
 -- Git like VS Code Source Control
-map("n", "<leader>gs", function() require("gitui").panel() end, { desc = "Панель Git (зміни)" })
-map("n", "<leader>gc", function() require("gitui").commit() end, { desc = "Коміт (повідомлення пише Claude)" })
-map("n", "<leader>gb", function() require("gitui").branches() end, { desc = "Гілки: перейти / створити" })
+map("n", "<leader>gs", function() require("gitui").panel() end, { desc = "Git panel (changes)" })
+map("n", "<leader>gc", function() require("gitui").commit() end, { desc = "Commit (message by Claude)" })
+map("n", "<leader>gb", function() require("gitui").branches() end, { desc = "Branches: switch / create" })
 map("n", "<leader>gP", function() require("gitui").push() end, { desc = "Push" })
-map("n", "<leader>gu", function() require("gitui").pull() end, { desc = "Pull (оновити)" })
+map("n", "<leader>gu", function() require("gitui").pull() end, { desc = "Pull" })
+
+-- Editor font size (like VS Code): Ctrl+= / Ctrl+- / Ctrl+0 and Ctrl+mouse wheel
+do
+  local fs = function() return require("fontsize") end
+  local modes = { "n", "i", "v", "t" }
+  for _, k in ipairs({ "<C-=>", "<C-+>", "<C-S-=>", "<C-ScrollWheelUp>" }) do
+    map(modes, k, function() fs().change(1) end, { desc = "Font bigger" })
+  end
+  for _, k in ipairs({ "<C-->", "<C-ScrollWheelDown>" }) do
+    map(modes, k, function() fs().change(-1) end, { desc = "Font smaller" })
+  end
+  map(modes, "<C-0>", function() fs().reset() end, { desc = "Font default size" })
+end

@@ -94,3 +94,6 @@ vim.api.nvim_create_autocmd("User", {
 vim.api.nvim_create_autocmd("LspAttach", {
   callback = function(ev) pcall(vim.lsp.inlay_hint.enable, require("usersettings").get("inlay_hints"), { bufnr = ev.buf }) end,
 })
+
+-- Editor font size (kitty), see lua/fontsize.lua
+require("fontsize").setup()

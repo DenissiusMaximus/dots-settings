@@ -12,6 +12,7 @@ M.defaults = {
   explorer_on_start = true,  -- open the explorer on start
   commit_ai = "claude",      -- who writes commit messages: "claude" | "off"
   commit_lang = "en",        -- commit message language: "en" | "uk"
+  font_delta = 0,            -- editor font size change in pt (Ctrl+= / Ctrl+- / Ctrl+0)
 }
 
 local cache
@@ -60,32 +61,39 @@ end
 
 -- ---------- menu ----------
 local items = {
-  { key = "hints", label = "Поради щодо коду («можна коротше / сучасніше»)",
+  { key = "hints", label = "Code suggestions (simplify / modernize)",
     values = { "off", "normal", "all" },
-    names = { off = "вимкнено", normal = "помірно (лише підкреслення)", all = "усі, з текстом" } },
-  { key = "line_text", label = "Текст помилок у кінці рядка" },
-  { key = "inlay_hints", label = "Підказки типів усередині коду" },
-  { key = "copilot", label = "Copilot (сірі підказки)" },
-  { key = "completion_auto", label = "Список підказок з'являється сам" },
-  { key = "autosave", label = "Автозбереження" },
-  { key = "explorer_on_start", label = "Провідник при запуску" },
-  { key = "commit_ai", label = "Повідомлення коміту пише", values = { "claude", "off" },
-    names = { claude = "Claude", off = "ніхто (пишу сам)" } },
-  { key = "commit_lang", label = "Мова повідомлень коміту", values = { "en", "uk" },
-    names = { en = "англійська", uk = "українська" } },
-  { action = function() require("theme").pick() end, label = "Тема…" },
+    names = { off = "off", normal = "moderate (underline only)", all = "all, with text" } },
+  { key = "line_text", label = "Error text at end of line" },
+  { key = "inlay_hints", label = "Inlay type hints" },
+  { key = "copilot", label = "Copilot (grey suggestions)" },
+  { key = "completion_auto", label = "Completion list pops up automatically" },
+  { key = "autosave", label = "Auto save" },
+  { key = "explorer_on_start", label = "Explorer on start" },
+  { key = "commit_ai", label = "Commit messages written by", values = { "claude", "off" },
+    names = { claude = "Claude", off = "nobody (I write them)" } },
+  { key = "commit_lang", label = "Commit message language", values = { "en", "uk" },
+    names = { en = "English", uk = "Ukrainian" } },
+  { action = function()
+      vim.ui.select({ "Bigger  (Ctrl+= / Ctrl+wheel up)", "Smaller (Ctrl+- / Ctrl+wheel down)", "Default (Ctrl+0)" }, { prompt = "Editor font size" }, function(_, i)
+        if i == 1 then require("fontsize").change(1) elseif i == 2 then require("fontsize").change(-1) elseif i == 3 then require("fontsize").reset() end
+        if i then vim.schedule(M.menu) end
+      end)
+    end,
+    label = "Editor font size…", value = function() local d = M.get("font_delta") or 0; return (d >= 0 and "+" or "") .. d .. " pt" end },
+  { action = function() require("theme").pick() end, label = "Theme…" },
 }
 
 local function show(item)
-  if item.action then return "" end
+  if item.action then return item.value and item.value() or "" end
   local v = M.get(item.key)
   if item.values then return item.names[v] or tostring(v) end
-  return v and "✓ так" or "✗ ні"
+  return v and "✓ on" or "✗ off"
 end
 
 function M.menu()
   vim.ui.select(items, {
-    prompt = "Налаштування (Enter — змінити)",
+    prompt = "Settings (Enter — change)",
     format_item = function(i) return ("%-48s %s"):format(i.label, show(i)) end,
   }, function(item)
     if not item then return end
@@ -103,5 +111,5 @@ function M.menu()
   end)
 end
 
-vim.api.nvim_create_user_command("Settings", M.menu, { desc = "Налаштування" })
+vim.api.nvim_create_user_command("Settings", M.menu, { desc = "Settings" })
 return M
