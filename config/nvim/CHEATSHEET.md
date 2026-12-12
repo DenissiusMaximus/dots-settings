@@ -60,6 +60,7 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - One panel at the bottom with tabs: **Run** (where F5 runs) and your terminals
 - **Ctrl+'** — show the panel / jump into it / hide it (everything keeps running)
 - **Ctrl+Shift+'** — new terminal tab,  **+** on the tab bar does the same
+- **Space j** (in the panel **Ctrl+Space j**) — open the link in the browser (the one under the cursor, or the last printed, e.g. localhost from npm run dev);  **Ctrl+click** — open a link
 - In the panel: **Ctrl+Tab / Ctrl+Shift+Tab** — next / previous tab, **Alt+1…9** — tab by number,
   or click a tab;  `exit` — close a tab
 - **F7** — collapse the panel to a thin bar / expand it; F5 keeps the size you chose

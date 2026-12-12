@@ -166,6 +166,55 @@ for key, d in pairs({ ["<C-Up>"] = "+2", ["<C-Down>"] = "-2" }) do
   end, { desc = d == "+2" and "Increase window height" or "Decrease window height" })
 end
 
+-- Links: Ctrl+click opens the link under the mouse (like VS Code);
+-- Space j opens the link under the cursor, or else the last one printed in the terminal panel / this buffer
+-- (e.g. http://localhost:5173 from "npm run dev")
+local url_pat = "https?://[%w%-%._~:/%?#%[%]@!%$&'%(%)%*%+,;=%%]+"
+local function url_at(line, col)
+  local s, e = 1, nil
+  while true do
+    s, e = line:find(url_pat, s)
+    if not s then return nil end
+    if col >= s and col <= e then return (line:sub(s, e):gsub("[%.,;:'%)%]]+$", "")) end
+    s = e + 1
+  end
+end
+local function last_url(buf)
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  for i = #lines, 1, -1 do
+    local found
+    for u in lines[i]:gmatch(url_pat) do found = u end
+    if found then return (found:gsub("[%.,;:'%)%]]+$", "")) end
+  end
+end
+local function open_url(u)
+  if not u then return vim.notify("No link found", vim.log.levels.WARN) end
+  vim.ui.open(u)
+  vim.notify("Opening " .. u, vim.log.levels.INFO, { title = "Link", timeout = 1500 })
+end
+local function open_link()
+  local u = url_at(vim.api.nvim_get_current_line(), vim.fn.col("."))
+  if not u then
+    -- terminal panel first (that is where dev servers print their address), then the current buffer
+    for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      local b = vim.api.nvim_win_get_buf(w)
+      if vim.bo[b].buftype == "terminal" then u = last_url(b) if u then break end end
+    end
+    u = u or last_url(0)
+  end
+  open_url(u)
+end
+map("n", "<leader>j", open_link, { desc = "Open link in the browser" })
+map("t", "<C-Space>j", open_link, { desc = "Open link in the browser" })
+map({ "n", "i", "t" }, "<C-LeftMouse>", function()
+  local m = vim.fn.getmousepos()
+  if m.winid == 0 or m.line == 0 then return end
+  local buf = vim.api.nvim_win_get_buf(m.winid)
+  local line = vim.api.nvim_buf_get_lines(buf, m.line - 1, m.line, false)[1] or ""
+  local u = url_at(line, m.column)
+  if u then open_url(u) end
+end, { desc = "Open link under the mouse" })
+
 -- Space e: jump between the code and the explorer (opens it if hidden)
 map("n", "<leader>e", function()
   if vim.bo.filetype == "neo-tree" then
