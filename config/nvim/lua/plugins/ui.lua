@@ -1,10 +1,10 @@
 return {
-  -- Themes (switch with Space u t or :Theme)
+  -- Themes (switch with Space u t or :Theme). Lazy: lazy.nvim loads a theme plugin
+  -- when its colorscheme is set (colors/system.lua loads catppuccin by require)
   {
     "catppuccin/nvim",
     name = "catppuccin",
-    lazy = false,
-    priority = 1000,
+    lazy = true,
     opts = { flavour = "mocha" },
     config = function(_, opts)
       require("catppuccin").setup(opts)
@@ -18,7 +18,7 @@ return {
       })
     end,
   },
-  { "loctvl842/monokai-pro.nvim", lazy = false, priority = 1000, opts = {} },
+  { "loctvl842/monokai-pro.nvim", lazy = true, opts = {} },
   {
     "LazyVim/LazyVim",
     opts = function(_, opts)

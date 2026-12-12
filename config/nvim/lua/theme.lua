@@ -63,9 +63,11 @@ function M.setup()
     end,
   })
   -- the system theme follows desktop colour changes live
-  local w = (vim.uv or vim.loop).new_fs_event()
+  -- (only where Caelestia is installed: on Windows the folder does not exist)
+  local dir = vim.fn.fnamemodify(scheme_file, ":h")
+  local w = vim.fn.isdirectory(dir) == 1 and (vim.uv or vim.loop).new_fs_event()
   if w then
-    w:start(vim.fn.fnamemodify(scheme_file, ":h"), {}, vim.schedule_wrap(function(_, fname)
+    w:start(dir, {}, vim.schedule_wrap(function(_, fname)
       if fname == "scheme.json" and vim.g.colors_name == "system" then
         vim.defer_fn(function() vim.cmd.colorscheme("system") end, 150)
       end
