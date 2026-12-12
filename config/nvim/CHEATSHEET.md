@@ -60,7 +60,8 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - One panel at the bottom with tabs: **Run** (where F5 runs) and your terminals
 - **Ctrl+'** — show the panel / jump into it / hide it (everything keeps running)
 - **Ctrl+Shift+'** — new terminal tab,  **+** on the tab bar does the same
-- **Ctrl+PageDown / Ctrl+PageUp** — next / previous tab (or click a tab),  `exit` — close a tab
+- In the panel: **Ctrl+Tab / Ctrl+Shift+Tab** — next / previous tab, **Alt+1…9** — tab by number,
+  or click a tab;  `exit` — close a tab
 - **F7** — collapse the panel to a thin bar / expand it; F5 keeps the size you chose
 
 ## Claude Code

@@ -227,3 +227,11 @@ local function format() LazyVim.format({ force = true }) end
 map({ "n", "v", "i" }, "<M-F>", format, { desc = "Format code" })
 map({ "n", "v", "i" }, "<M-S-f>", format, { desc = "Format code" })
 map({ "n", "v", "i" }, "<M-S-F>", format, { desc = "Format code" })
+
+-- terminal panel tabs without PageUp/PageDown: inside the panel Ctrl+Tab / Ctrl+Shift+Tab switch
+-- terminal tabs (in the code they switch file tabs), Alt+1…9 jump to a tab
+map("t", "<C-Tab>", function() require("runner").next_tab(1) end, { desc = "Next terminal tab" })
+map("t", "<C-S-Tab>", function() require("runner").next_tab(-1) end, { desc = "Previous terminal tab" })
+for i = 1, 9 do
+  map("t", "<M-" .. i .. ">", function() require("runner").select(i, true) end, { desc = "Terminal tab " .. i })
+end
