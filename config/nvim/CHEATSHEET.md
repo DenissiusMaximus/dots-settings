@@ -24,7 +24,7 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - **Shift+L / Shift+H** or **Ctrl+Tab** — next / previous tab,  **Ctrl+W** — close tab
 
 ## Explorer (left)
-- **Ctrl+B** — hide / show,  **Ctrl+H** — go to it,  **Ctrl+L** — back to the code
+- **Space e** — explorer ⇄ code,  **Ctrl+H / Ctrl+L** — the same,  **Ctrl+B** — hide / show
 - Tabs on top: **Files | Git** — click, or **<** / **>** inside the explorer
 - **Enter** — open,  **a** — new file (`folder/` — new folder),  **r** — rename
 - **d** — delete,  **c** — copy,  **m** — move,  **?** — all keys

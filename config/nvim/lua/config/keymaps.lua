@@ -143,3 +143,12 @@ map("n", "<leader>mp", "<cmd>MarkdownPreviewToggle<cr>", { desc = "Preview in br
 -- Macros: Shift+Q
 map("n", "q", "<Nop>", { desc = "which_key_ignore" })
 map("n", "Q", "q", { desc = "Record macro (Q, then a letter)" })
+
+-- Space e: jump between the code and the explorer (opens it if hidden)
+map("n", "<leader>e", function()
+  if vim.bo.filetype == "neo-tree" then
+    vim.cmd("wincmd p")
+  else
+    vim.cmd("Neotree focus")
+  end
+end, { desc = "Explorer ⇄ code" })
