@@ -49,7 +49,8 @@ local function generate(cwd, diff, cb)
   }, "\n")
   if #diff > 80000 then diff = diff:sub(1, 80000) .. "\n[diff truncated]" end
   local note = vim.notify("Claude is writing the commit message…", vim.log.levels.INFO, { title = "Git", timeout = false })
-  vim.system({ "claude", "-p", "--model", "haiku", prompt }, { cwd = cwd, stdin = diff, text = true }, vim.schedule_wrap(function(r)
+  -- pcall: vim.system throws when claude is a .cmd shim (npm install on Windows) it cannot start
+  local started = pcall(vim.system, { "claude", "-p", "--model", "haiku", prompt }, { cwd = cwd, stdin = diff, text = true }, vim.schedule_wrap(function(r)
     pcall(function() Snacks.notifier.hide(note) end)
     if r.code ~= 0 then
       vim.notify("Claude could not write the message:\n" .. (r.stderr or ""), vim.log.levels.WARN, { title = "Git" })
@@ -57,6 +58,10 @@ local function generate(cwd, diff, cb)
     end
     cb(vim.trim((r.stdout or ""):gsub("^```%w*\n", ""):gsub("\n```$", "")))
   end))
+  if not started then
+    pcall(function() Snacks.notifier.hide(note) end)
+    cb("")
+  end
 end
 
 local function edit_message(cwd, msg, files)
