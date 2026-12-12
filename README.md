@@ -73,6 +73,13 @@ git add -A && git commit -m update && git push
 | `etc/` | системні файли з `/etc` (greetd, патчі caelestia і pacman-хук до них) |
 | `packages/` | списки пакетів (repo, AUR), сервісів і shell |
 
+## Кілька користувачів і перемикання між ними
+
+- Екран входу (caelestia-greeter) сам показує всіх користувачів системи: меню «User» ліворуч угорі.
+- `Super + L` блокує сесію; під полем пароля є кнопка **Switch user** (патч `etc/caelestia-patches/caelestia-lock-switch-user.patch`).
+- `Super + Shift + L` блокує сесію й одразу переходить на інший екран входу. Комбінацію можна змінити в Nexus → Shortcuts & apps.
+- Як це працює: крім основного greetd на VT1 є другий на VT2 (`etc/systemd/system/greetd-vt2.service`, `etc/greetd/config-vt2.toml`). `etc/greetd/switch-user.sh` перемикає VT 1 ↔ 2, а `etc/greetd/session-or-switch.sh` (обгортка запуску сесії в грітері) повертає в уже відкриту сесію користувача замість запуску другої. `install.sh` вмикає сервіс і вписує обгортку в грітер; після оновлення caelestia-greeter цю правку треба повторити (перезапустити відповідний блок `install.sh`).
+
 ## Налаштування Hyprland у Nexus (`Super + Z`)
 
 У Nexus (вікно налаштувань Caelestia) є окрема група сторінок для Hyprland:
@@ -196,3 +203,22 @@ git add -A && git commit -m update && git push
 ### Медіа-клавіші
 
 Гучність, мікрофон, play/pause/next/prev і яскравість працюють через відповідні кнопки клавіатури, навіть на заблокованому екрані.
+
+## Neovim на Windows
+
+Той самий Neovim (як VS Code: провідник, підказки Copilot, F5, термінал з вкладками, Git, Claude Code)
+ставиться на Windows одною командою в PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/DenissiusMaximus/dots-settings/master/windows/setup-nvim.ps1 | iex
+```
+
+Скрипт (`windows/setup-nvim.ps1`) через winget ставить Neovim, WezTerm, PowerShell 7, Git, Node.js,
+.NET SDK, Python, ripgrep, fd, lazygit, LLVM, шрифт JetBrainsMono Nerd Font, tree-sitter CLI і Claude Code,
+кладе `config/nvim` у `%LOCALAPPDATA%\nvim` (старий конфіг зберігає як `nvim.bak-<дата>`),
+конфіг WezTerm `windows/wezterm.lua` у `~/.wezterm.lua` і встановлює плагіни.
+
+Термінал — WezTerm: як kitty на Linux, він передає в nvim усі комбінації (Ctrl+Tab, Ctrl+', Shift+Alt+F…).
+Розмір шрифту — Ctrl+= / Ctrl+- / Ctrl+0 / Ctrl+колесо. Тема «System» на Windows — Catppuccin Mocha.
+
+Після встановлення: відкрити WezTerm → `nvim .`, один раз `:Copilot auth` у nvim і `claude` у терміналі.

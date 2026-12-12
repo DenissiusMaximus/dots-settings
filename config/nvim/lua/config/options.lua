@@ -18,3 +18,8 @@ o.swapfile = false
 
 -- arrows / Backspace at the start or end of a line move to the previous / next line (like VS Code)
 o.whichwrap = "b,s,<,>,[,]"
+
+-- Windows: PowerShell 7 as the shell (terminal panel, F5), if installed
+if vim.fn.has("win32") == 1 and vim.fn.executable("pwsh") == 1 then
+  pcall(function() LazyVim.terminal.setup("pwsh") end)
+end

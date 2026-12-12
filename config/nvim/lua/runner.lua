@@ -196,8 +196,8 @@ local single = {
   fish = function(f) return { "fish", f } end,
   lua = function(f) return { "nvim", "-l", f } end,
   php = function(f) return { "php", f } end,
-  c = function(f) return { "sh", "-c", ("cc %q -o /tmp/a.out && /tmp/a.out"):format(f) } end,
-  cpp = function(f) return { "sh", "-c", ("c++ %q -o /tmp/a.out && /tmp/a.out"):format(f) } end,
+  c = function(f) local o = vim.fn.tempname() .. ".exe"; return { "sh", "-c", ("cc %q -o %q && %q"):format(f, o, o) } end,
+  cpp = function(f) local o = vim.fn.tempname() .. ".exe"; return { "sh", "-c", ("c++ %q -o %q && %q"):format(f, o, o) } end,
   cs = function(f) return { "dotnet", "run", f } end, -- .NET 10 file-based apps
 }
 
@@ -235,10 +235,14 @@ local P = { win = nil, tabs = {}, cur = 0, collapsed = false }
 local FULL, SMALL = 0.3, 2
 local running_label
 
+local WIN = vim.fn.has("win32") == 1
 local function alive(pid) return pid and vim.uv.kill(pid, 0) == 0 end
 local function children(pid, out)
   out = out or {}
-  local ok, kids = pcall(vim.fn.systemlist, { "pgrep", "-P", tostring(pid) })
+  local list = WIN and { "powershell", "-NoProfile", "-Command",
+    ("Get-CimInstance Win32_Process -Filter 'ParentProcessId=%d' | ForEach-Object { $_.ProcessId }"):format(pid) }
+    or { "pgrep", "-P", tostring(pid) }
+  local ok, kids = pcall(vim.fn.systemlist, list)
   if ok and vim.v.shell_error == 0 then
     for _, k in ipairs(kids) do
       local n = tonumber(k)
@@ -338,7 +342,7 @@ local function add_tab(kind, cwd)
   local job
   vim.api.nvim_win_call(P.win, function()
     -- "-i" also keeps Neovim from deleting the buffer (and closing the panel) on `exit`: we handle that
-    job = vim.fn.jobstart({ vim.o.shell, "-i" }, {
+    job = vim.fn.jobstart({ vim.o.shell, WIN and "-NoLogo" or "-i" }, {
       term = true,
       cwd = cwd,
       on_exit = function() vim.schedule(function() remove(buf) end) end,
@@ -426,7 +430,11 @@ function M.stop(quiet)
     pcall(vim.fn.chansend, t.job, "\003") -- Ctrl+C, like pressing it yourself
     local function gone() for _, p in ipairs(kids) do if alive(p) then return false end end return true end
     if not vim.wait(2000, gone, 50) then
-      for i2 = #kids, 1, -1 do if alive(kids[i2]) then pcall(vim.uv.kill, kids[i2], "sigterm") end end
+      for i2 = #kids, 1, -1 do
+        if alive(kids[i2]) then
+          if WIN then vim.fn.system({ "taskkill", "/PID", tostring(kids[i2]), "/T", "/F" }) else pcall(vim.uv.kill, kids[i2], "sigterm") end
+        end
+      end
       if not vim.wait(1500, gone, 50) then
         for _, p in ipairs(kids) do if alive(p) then pcall(vim.uv.kill, p, "sigkill") end end
       end
@@ -442,9 +450,13 @@ local function launch(t, choice)
   if i then M.stop(true) else i = add_tab("run", t.root) end
   P.cur = i
   local cmd = {}
-  for _, a in ipairs(choice.cmd) do table.insert(cmd, vim.fn.shellescape(a)) end
+  -- Windows: PowerShell syntax ('…' quoting, & to call); elsewhere POSIX-like shells (bash/zsh/fish)
+  local function quote(a) return WIN and ("'" .. a:gsub("'", "''") .. "'") or vim.fn.shellescape(a) end
+  for _, a in ipairs(choice.cmd) do table.insert(cmd, quote(a)) end
   running_label = t.kind .. ": " .. choice.name
-  vim.fn.chansend(P.tabs[i].job, "clear; cd " .. vim.fn.shellescape(t.root) .. " && " .. table.concat(cmd, " ") .. "\r")
+  local line = WIN and ("Clear-Host; Set-Location -LiteralPath " .. quote(t.root) .. "; & " .. table.concat(cmd, " "))
+    or ("clear; cd " .. quote(t.root) .. " && " .. table.concat(cmd, " "))
+  vim.fn.chansend(P.tabs[i].job, line .. "\r")
   show(true)
 end
 
@@ -480,7 +492,7 @@ function M.run(opts)
   local st = load_state()
   local saved = st[t.root]
   if saved and saved.custom and not opts.choose then
-    return launch(t, { name = "custom command", cmd = { vim.o.shell, "-c", saved.custom } })
+    return launch(t, { name = "custom command", cmd = { vim.o.shell, WIN and "-Command" or "-c", saved.custom } })
   end
   if #t.choices == 0 then return vim.notify(t.empty or "Nothing to run", vim.log.levels.WARN) end
   if not opts.choose then
@@ -505,7 +517,7 @@ function M.run(opts)
         if not cmd or cmd == "" then return end
         st[t.root] = { custom = cmd }
         save_state(st)
-        launch(t, { name = "custom command", cmd = { vim.o.shell, "-c", cmd } })
+        launch(t, { name = "custom command", cmd = { vim.o.shell, WIN and "-Command" or "-c", cmd } })
       end)
       return
     end
