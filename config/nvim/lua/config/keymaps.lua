@@ -56,15 +56,26 @@ _G.DiffCloseAll = function()
     end
   end
 end
+-- diffview works in the repo of the working folder and fails with an error popup outside one:
+-- take the repo of the current file (or of the folder) and only a short note when there is none
+local function diffview(cmd)
+  local r = require("gitui").root()
+  if r then vim.cmd(cmd .. " -C" .. vim.fn.fnameescape(r)) end
+  return r
+end
 map("n", "<leader>gd", function()
   local tabs = diff_tabs()
-  if #tabs > 0 then vim.api.nvim_set_current_tabpage(tabs[1]) else vim.cmd("DiffviewOpen") end
+  if #tabs > 0 then
+    vim.api.nvim_set_current_tabpage(tabs[1])
+  elseif not diffview("DiffviewOpen") then
+    return
+  end
   for _, ms in ipairs({ 200, 600, 1500, 3000 }) do
     vim.defer_fn(function() if _G.HiddenCursorCheck then HiddenCursorCheck() end end, ms)
   end
 end, { desc = "Diff: all changes" })
 map("n", "<leader>gD", function() DiffCloseAll() end, { desc = "Diff: close" })
-map("n", "<leader>gf", "<cmd>DiffviewFileHistory %<cr>", { desc = "File history" })
+map("n", "<leader>gf", function() diffview("DiffviewFileHistory " .. vim.fn.fnameescape(vim.fn.expand("%:p"))) end, { desc = "File history" })
 -- Theme
 map("n", "<leader>ut", function() require("theme").pick() end, { desc = "Choose theme" })
 -- Quit like in VS Code (asks whether to save unsaved files)

@@ -1,11 +1,13 @@
 -- Git like VS Code Source Control: commit with a message written by Claude, branches, push / pull
 local M = {}
 
-local function root()
+-- repo of the current file, else of the working folder; outside git a short note instead of an error
+function M.root()
   local r = vim.fs.root(0, ".git") or vim.fs.root(vim.fn.getcwd(), ".git")
-  if not r then vim.notify("Not a git repository", vim.log.levels.WARN) end
+  if not r then vim.notify("Not a git repository", vim.log.levels.INFO, { title = "Git" }) end
   return r
 end
+local root = M.root
 
 local function git(args, cwd, stdin)
   local r = vim.system(vim.list_extend({ "git" }, args), { cwd = cwd, text = true, stdin = stdin }):wait()
@@ -156,6 +158,7 @@ function M.branches()
 end
 
 function M.panel()
+  if not root() then return end
   require("neo-tree.command").execute({ source = "git_status", position = "left", action = "focus" })
   -- git status is read asynchronously: move into the panel once it is there
   local tries = 0
