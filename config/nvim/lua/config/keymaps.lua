@@ -30,7 +30,7 @@ map("v", "<S-Tab>", "<gv", { desc = "Unindent" })
 -- Diff
 map("n", "<leader>gd", "<cmd>DiffviewOpen<cr>", { desc = "Diff: all changes" })
 map("n", "<leader>gD", "<cmd>DiffviewClose<cr>", { desc = "Diff: close" })
-map("n", "<leader>gh", "<cmd>DiffviewFileHistory %<cr>", { desc = "Diff: file history" })
+map("n", "<leader>gf", "<cmd>DiffviewFileHistory %<cr>", { desc = "Історія поточного файлу" })
 -- Theme
 map("n", "<leader>ut", function() require("theme").pick() end, { desc = "Вибрати тему" })
 -- Quit like in VS Code (asks whether to save unsaved files)
@@ -40,16 +40,39 @@ for ua, en in pairs({ ["й"] = "q", ["ц"] = "w", ["цй"] = "wq", ["цйф"] = 
   vim.cmd(("cnoreabbrev <expr> %s getcmdtype() == ':' && getcmdline() ==# '%s' ? '%s' : '%s'"):format(ua, ua, en, ua))
 end
 
--- Ctrl/Alt shortcuts also work in the Ukrainian layout (Ctrl+і = Ctrl+S, Alt+х = Alt+[ ...)
+-- Ctrl/Alt shortcuts also work in the Ukrainian layout (Ctrl+і = Ctrl+S, Alt+х = Alt+[ ...).
+-- The key is swapped before nvim looks up mappings, so built-in Ctrl commands work too.
 do
-  local ua = vim.fn.split("йцукенгшщзхїфівапролджєячсмитьбю", "\\zs")
-  local en = vim.fn.split("qwertyuiop[]asdfghjkl;'zxcvbnm,.", "\\zs")
-  local modes = { "n", "i", "v", "o", "t", "c" }
-  for i, u in ipairs(ua) do
-    local e = en[i]
-    if e:match("%a") then
-      map(modes, "<C-" .. u .. ">", "<C-" .. e .. ">", { remap = true, desc = "which_key_ignore" })
-    end
-    map(modes, "<M-" .. u .. ">", "<M-" .. e .. ">", { remap = true, desc = "which_key_ignore" })
-  end
+  local tr = require("ualayout").map
+  local ns = vim.api.nvim_create_namespace("ua_ctrl")
+  vim.on_key(function(_, typed)
+    if not typed or typed == "" then return end
+    local k = vim.fn.keytrans(typed)
+    local mods, ch = k:match("^<([CMAS%-]+%-)(.+)>$")
+    if not mods or not tr[ch] then return end
+    local e = tr[ch]
+    if e == "<" then e = "lt" end
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<" .. mods .. e .. ">", true, true, true), "m", false)
+    return ""
+  end, ns)
 end
+
+-- Run the current file (F5) / ask Claude Code (F6, same as Space a c)
+map({ "n", "i" }, "<F5>", function() require("runner").run() end, { desc = "Запустити файл (F5)" })
+map({ "n", "i", "t" }, "<F6>", "<cmd>ClaudeCode<cr>", { desc = "Claude Code (F6)" })
+
+-- Roll back changes (Claude's or your own) – easy-to-find names in the Space g menu
+map("n", "<leader>gr", function() require("gitsigns").reset_hunk() end, { desc = "Відкотити шматок під курсором" })
+map("n", "<leader>gR", function() require("gitsigns").reset_buffer() end, { desc = "Відкотити весь файл" })
+map("n", "<leader>gv", function() require("gitsigns").preview_hunk_inline() end, { desc = "Показати зміну під курсором" })
+
+-- F1: cheat sheet (q / Esc closes)
+map({ "n", "i" }, "<F1>", function()
+  Snacks.win({
+    file = vim.fn.stdpath("config") .. "/CHEATSHEET.md",
+    width = 0.7, height = 0.85, border = "rounded", title = " Шпаргалка ",
+    wo = { wrap = true, conceallevel = 2, spell = false },
+    bo = { modifiable = false, filetype = "markdown" },
+    keys = { q = "close", ["<Esc>"] = "close", ["й"] = "close" },
+  })
+end, { desc = "Шпаргалка (F1)" })

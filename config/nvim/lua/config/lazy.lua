@@ -12,6 +12,8 @@ require("lazy").setup({
     { import = "lazyvim.plugins.extras.editor.neo-tree" },
     -- Copilot: grey ghost-text suggestions, Tab accepts
     { import = "lazyvim.plugins.extras.ai.copilot" },
+    -- Claude Code panel inside nvim (Space a c), its edits show up as diffs
+    { import = "lazyvim.plugins.extras.ai.claudecode" },
     -- Language support
     { import = "lazyvim.plugins.extras.lang.typescript" },
     { import = "lazyvim.plugins.extras.lang.json" },

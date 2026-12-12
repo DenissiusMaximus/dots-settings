@@ -73,5 +73,19 @@ return {
   },
 
   -- Hint menu pops up quickly
-  { "folke/which-key.nvim", opts = { delay = 200 } },
+  {
+    "folke/which-key.nvim",
+    opts = { delay = 200 },
+    config = function(_, opts)
+      require("which-key").setup(opts)
+      -- which-key reads keys itself (bypassing langmap): translate the Ukrainian layout
+      local State = require("which-key.state")
+      local getchar, tr = State.getchar, require("ualayout").map
+      State.getchar = function()
+        local ok, ch = getchar()
+        if ok and type(ch) == "string" and tr[ch] then ch = tr[ch] end
+        return ok, ch
+      end
+    end,
+  },
 }
