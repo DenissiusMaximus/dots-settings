@@ -10,7 +10,7 @@ return {
       anti_conceal = { enabled = true }, -- the line under the cursor shows raw text for editing
       heading = {
         sign = false,
-        icons = { "󰲡  ", "󰲣  ", "󰲥  ", "󰲧  ", "󰲩  ", "󰲫  " },
+        icons = {},
         width = "full",
         left_pad = 1,
         border = true,
