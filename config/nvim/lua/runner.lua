@@ -5,7 +5,7 @@
 --   Python : project root (pyproject/requirements/.venv) -> manage.py / main.py / app.py / __main__ / script
 --   Go, Makefile ("run" target), otherwise the file itself.
 -- Shift+F5 stops, Space r c picks another target / your own command (remembered per project).
--- F5 again restarts (the old process tree is stopped first); F7 collapses / expands the output.
+-- Runs happen in the single terminal panel (Ctrl+'); F5 again restarts; F7 collapses / expands it.
 local M = {}
 local uv = vim.uv or vim.loop
 local state_file = vim.fn.stdpath("data") .. "/runner.json"
@@ -225,113 +225,233 @@ function M.detect(file, ft)
   end
 end
 
--- ---------- running ----------
--- One run terminal at the bottom. F7 collapses it to a thin bar (title + last output line)
--- or expands it again; a new run keeps whatever size you chose.
-local term
-local collapsed = false
-local FULL, SMALL = 0.35, 2
+-- ---------- the terminal panel ----------
+-- ONE panel at the bottom with tabs, like VS Code:
+--   Ctrl+'  show / focus / hide the panel      Ctrl+Shift+'  new terminal tab
+--   F5      run the project in the "Run" tab (restarts the previous run)
+--   F7      collapse the panel to a thin bar / expand it
+--   Ctrl+PageDown / Ctrl+PageUp  next / previous tab, click a tab with the mouse, `exit` closes a tab
+local P = { win = nil, tabs = {}, cur = 0, collapsed = false }
+local FULL, SMALL = 0.3, 2
+local running_label
 
 local function alive(pid) return pid and vim.uv.kill(pid, 0) == 0 end
-
--- the whole process tree (dotnet run / npm / cargo start child processes that keep ports busy)
-local function tree(pid, out)
+local function children(pid, out)
   out = out or {}
-  table.insert(out, pid)
   local ok, kids = pcall(vim.fn.systemlist, { "pgrep", "-P", tostring(pid) })
   if ok and vim.v.shell_error == 0 then
     for _, k in ipairs(kids) do
       local n = tonumber(k)
-      if n then tree(n, out) end
+      if n then table.insert(out, n); children(n, out) end
     end
   end
   return out
 end
 
-function M.stop()
-  if term and term:buf_valid() then
-    local job = vim.b[term.buf].terminal_job_id
-    local ok, pid = pcall(vim.fn.jobpid, job)
-    local pids = ok and tree(pid) or {}
-    for i = #pids, 1, -1 do pcall(vim.uv.kill, pids[i], "sigterm") end
-    -- wait (max 3 s) until everything is gone, then force
-    vim.wait(3000, function()
-      for _, p in ipairs(pids) do if alive(p) then return false end end
-      return true
-    end, 50)
-    for _, p in ipairs(pids) do if alive(p) then pcall(vim.uv.kill, p, "sigkill") end end
-    if job then pcall(vim.fn.jobstop, job) end
-    term:close()
+local function win_ok() return P.win and vim.api.nvim_win_is_valid(P.win) end
+local function code_win()
+  local prev = vim.fn.win_getid(vim.fn.winnr("#"))
+  for _, w in ipairs({ prev, unpack(vim.api.nvim_tabpage_list_wins(0)) }) do
+    if w ~= 0 and vim.api.nvim_win_is_valid(w) and w ~= P.win and vim.api.nvim_win_get_config(w).relative == "" then
+      local b = vim.api.nvim_win_get_buf(w)
+      if vim.bo[b].buftype == "" then return w end
+    end
   end
-  term = nil
+end
+local function leave_panel()
+  vim.cmd("stopinsert")
+  local w = code_win()
+  if w then vim.api.nvim_set_current_win(w) end
+end
+local function tab_index(kind)
+  for i, t in ipairs(P.tabs) do if t.kind == kind then return i end end
 end
 
-local function title(t, choice)
-  return " ▶ " .. t.kind .. ": " .. choice.name .. "   F7 " .. (collapsed and "expand" or "collapse") .. " · Shift+F5 stop "
+function _G.RunnerTabClick(i, _, button)
+  if i == 0 then return M.new_terminal() end
+  if button == "m" then return M.close_tab(i) end
+  M.select(i, true)
+end
+
+local function render()
+  if not win_ok() then return end
+  local parts = {}
+  for i, t in ipairs(P.tabs) do
+    local name = t.kind == "run" and (running_label and ("▶ " .. running_label) or "Run") or t.name
+    local hl = i == P.cur and "%#TabLineSel#" or "%#TabLine#"
+    table.insert(parts, ("%s%%%d@v:lua.RunnerTabClick@ %d: %s %%X"):format(hl, i, i, name))
+  end
+  table.insert(parts, "%#TabLine#%0@v:lua.RunnerTabClick@  +  %X%#TabLineFill#")
+  local hint = "Ctrl+' hide · Ctrl+Shift+' new · F7 " .. (P.collapsed and "expand" or "collapse")
+  if running_label then hint = hint .. " · Shift+F5 stop" end
+  vim.wo[P.win].winbar = table.concat(parts) .. "%=%#Comment# " .. hint .. " "
+end
+
+local function scroll_end()
+  if win_ok() then
+    pcall(vim.api.nvim_win_set_cursor, P.win, { vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(P.win)), 0 })
+  end
 end
 
 local function apply_size()
-  if not (term and term:win_valid()) then return end
-  vim.api.nvim_win_set_height(term.win, collapsed and SMALL or math.floor(vim.o.lines * FULL))
-  vim.wo[term.win].winfixheight = true
-  -- keep showing the newest output
-  local buf = term.buf
-  pcall(vim.api.nvim_win_set_cursor, term.win, { vim.api.nvim_buf_line_count(buf), 0 })
+  if not win_ok() then return end
+  vim.api.nvim_win_set_height(P.win, P.collapsed and SMALL or math.floor(vim.o.lines * FULL))
+  scroll_end()
 end
 
-local last
-local function launch(t, choice)
-  M.stop()
-  last = { t = t, choice = choice }
+local function open_win()
+  if win_ok() then return end
   local from = vim.api.nvim_get_current_win()
-  term = Snacks.terminal(choice.cmd, {
-    cwd = t.root,
-    interactive = not collapsed,
-    auto_close = false,
-    win = {
-      position = "bottom",
-      height = collapsed and SMALL or FULL,
-      title = title(t, choice),
-      wo = { winfixheight = true },
-    },
-  })
-  if collapsed then
-    -- stay where you were; the bar follows the output
-    vim.schedule(function()
-      if vim.api.nvim_win_is_valid(from) then vim.api.nvim_set_current_win(from) end
-      vim.cmd("stopinsert")
-      apply_size()
-    end)
-  else
-    vim.notify(("▶ %s · %s\n%s"):format(t.kind, t.label, table.concat(choice.cmd, " ")), vim.log.levels.INFO, { title = "Run" })
-  end
-  -- scroll the bar along with new output
-  vim.api.nvim_create_autocmd("TextChangedT", {
-    buffer = term.buf,
-    callback = function()
-      if collapsed and term and term:win_valid() and vim.api.nvim_get_current_win() ~= term.win then
-        pcall(vim.api.nvim_win_set_cursor, term.win, { vim.api.nvim_buf_line_count(term.buf), 0 })
+  vim.cmd("botright split")
+  P.win = vim.api.nvim_get_current_win()
+  local wo = vim.wo[P.win]
+  wo.winfixheight, wo.number, wo.relativenumber, wo.signcolumn = true, false, false, "no"
+  wo.foldcolumn, wo.statuscolumn, wo.cursorline, wo.spell = "0", "", false, false
+  if vim.api.nvim_win_is_valid(from) then vim.api.nvim_set_current_win(from) end
+end
+
+local function remove(buf)
+  for i, t in ipairs(P.tabs) do
+    if t.buf == buf then
+      table.remove(P.tabs, i)
+      if t.kind == "run" then running_label = nil end
+      if #P.tabs == 0 then
+        if win_ok() then pcall(vim.api.nvim_win_close, P.win, true) end
+        P.win, P.cur = nil, 0
+      else
+        P.cur = math.min(P.cur, #P.tabs)
+        if P.cur >= i and P.cur > 1 and P.cur ~= #P.tabs then P.cur = P.cur - 1 end
+        if win_ok() then vim.api.nvim_win_set_buf(P.win, P.tabs[P.cur].buf) end
       end
+      vim.schedule(function() if vim.api.nvim_buf_is_valid(buf) then pcall(vim.api.nvim_buf_delete, buf, { force = true }) end end)
+      render()
+      return
+    end
+  end
+end
+
+local function add_tab(kind, cwd)
+  open_win()
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.bo[buf].bufhidden = "hide"
+  vim.api.nvim_win_set_buf(P.win, buf)
+  local job
+  vim.api.nvim_win_call(P.win, function()
+    -- "-i" also keeps Neovim from deleting the buffer (and closing the panel) on `exit`: we handle that
+    job = vim.fn.jobstart({ vim.o.shell, "-i" }, {
+      term = true,
+      cwd = cwd,
+      on_exit = function() vim.schedule(function() remove(buf) end) end,
+    })
+  end)
+  vim.bo[buf].buflisted = false
+  local n = 0
+  for _, t in ipairs(P.tabs) do if t.kind == "shell" then n = n + 1 end end
+  local name = kind == "run" and "Run" or (vim.fn.fnamemodify(vim.o.shell, ":t") .. (n > 0 and (" " .. (n + 1)) or ""))
+  table.insert(P.tabs, { buf = buf, job = job, kind = kind, name = name })
+  P.cur = #P.tabs
+  -- follow the output while you are in the code
+  vim.api.nvim_create_autocmd("TextChangedT", {
+    buffer = buf,
+    callback = function()
+      if win_ok() and vim.api.nvim_win_get_buf(P.win) == buf and vim.api.nvim_get_current_win() ~= P.win then scroll_end() end
     end,
   })
+  render()
+  return P.cur
 end
 
---- F7: collapse the run terminal to a bar / expand it back (or reopen it if it was closed)
-function M.toggle()
-  if not (term and term:buf_valid()) then
-    return vim.notify("Nothing is running. F5 — run the project.", vim.log.levels.INFO)
-  end
-  collapsed = not collapsed
-  if not term:win_valid() then term:show() end
-  if last then
-    pcall(function() term:set_title(title(last.t, last.choice)) end)
-  end
+--- show the panel; focus = put the cursor (insert mode) in it
+local function show(focus)
+  if #P.tabs == 0 then add_tab("shell", LazyVim.root()) end
+  open_win()
+  vim.api.nvim_win_set_buf(P.win, P.tabs[P.cur].buf)
+  render()
   apply_size()
-  if collapsed then
-    if vim.api.nvim_get_current_win() == term.win then vim.cmd("stopinsert | wincmd p") end
-  else
-    vim.api.nvim_set_current_win(term.win)
+  if focus and not P.collapsed then
+    vim.api.nvim_set_current_win(P.win)
+    vim.cmd("startinsert")
+  elseif vim.api.nvim_get_current_win() == P.win then
+    leave_panel()
   end
+end
+
+function M.select(i, focus)
+  if not P.tabs[i] then return end
+  P.cur = i
+  show(focus ~= false)
+end
+
+function M.next_tab(d)
+  if #P.tabs == 0 then return end
+  M.select((P.cur - 1 + d) % #P.tabs + 1, true)
+end
+
+function M.close_tab(i)
+  local t = P.tabs[i or P.cur]
+  if t then pcall(vim.fn.jobstop, t.job) end
+end
+
+function M.new_terminal()
+  local cwd = LazyVim.root()
+  add_tab("shell", cwd)
+  show(true)
+end
+
+--- Ctrl+': hidden → show and focus; shown but you are in the code → focus it; focused → hide
+function M.panel_toggle()
+  if win_ok() then
+    if vim.api.nvim_get_current_win() == P.win then
+      leave_panel()
+      vim.api.nvim_win_close(P.win, true)
+      P.win = nil
+    else
+      vim.api.nvim_set_current_win(P.win)
+      vim.cmd("startinsert")
+    end
+  else
+    show(true)
+  end
+end
+
+--- Shift+F5: stop what runs in the Run tab (its shell stays)
+function M.stop(quiet)
+  local i = tab_index("run")
+  if not i then return end
+  local t = P.tabs[i]
+  local ok, pid = pcall(vim.fn.jobpid, t.job)
+  if not ok then return end
+  local kids = children(pid)
+  if #kids > 0 then
+    pcall(vim.fn.chansend, t.job, "\003") -- Ctrl+C, like pressing it yourself
+    local function gone() for _, p in ipairs(kids) do if alive(p) then return false end end return true end
+    if not vim.wait(2000, gone, 50) then
+      for i2 = #kids, 1, -1 do if alive(kids[i2]) then pcall(vim.uv.kill, kids[i2], "sigterm") end end
+      if not vim.wait(1500, gone, 50) then
+        for _, p in ipairs(kids) do if alive(p) then pcall(vim.uv.kill, p, "sigkill") end end
+      end
+    end
+  end
+  running_label = nil
+  render()
+  if not quiet and #kids > 0 then vim.notify("Stopped", vim.log.levels.INFO, { title = "Run" }) end
+end
+
+local function launch(t, choice)
+  local i = tab_index("run")
+  if i then M.stop(true) else i = add_tab("run", t.root) end
+  P.cur = i
+  local cmd = {}
+  for _, a in ipairs(choice.cmd) do table.insert(cmd, vim.fn.shellescape(a)) end
+  running_label = t.kind .. ": " .. choice.name
+  vim.fn.chansend(P.tabs[i].job, "clear; cd " .. vim.fn.shellescape(t.root) .. " && " .. table.concat(cmd, " ") .. "\r")
+  show(true)
+end
+
+--- F7: collapse the panel to a thin bar / expand it back
+function M.toggle()
+  P.collapsed = not P.collapsed
+  show(not P.collapsed)
 end
 
 local function pick(t, cb)
@@ -344,7 +464,16 @@ end
 function M.run(opts)
   opts = opts or {}
   vim.cmd("silent! wall")
-  local t = M.detect()
+  local t
+  if vim.bo.buftype ~= "" then
+    local w = code_win()
+    if w then
+      local b = vim.api.nvim_win_get_buf(w)
+      t = M.detect(vim.api.nvim_buf_get_name(b), vim.bo[b].filetype)
+    end
+  else
+    t = M.detect()
+  end
   if not t then
     return vim.notify("Nothing to run for this file. Space r c — set your own command.", vim.log.levels.WARN)
   end

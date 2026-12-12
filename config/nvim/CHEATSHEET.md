@@ -55,8 +55,13 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
   - otherwise — the file itself
 - **Shift+F5** — stop,  **Space r c** — choose something else to run, or a custom command
 - **F5** again — restart: the old run is stopped first (with all its child processes)
-- **F7** — collapse the output to a thin bar at the bottom / expand it; new runs keep the size
-- **Ctrl+'** (or Ctrl+`) — show / hide the terminal; the shell keeps running while hidden
+
+## Terminal panel (like VS Code)
+- One panel at the bottom with tabs: **Run** (where F5 runs) and your terminals
+- **Ctrl+'** — show the panel / jump into it / hide it (everything keeps running)
+- **Ctrl+Shift+'** — new terminal tab,  **+** on the tab bar does the same
+- **Ctrl+PageDown / Ctrl+PageUp** — next / previous tab (or click a tab),  `exit` — close a tab
+- **F7** — collapse the panel to a thin bar / expand it; F5 keeps the size you chose
 
 ## Claude Code
 - **F6** or **Space a c** — open / hide Claude on the right

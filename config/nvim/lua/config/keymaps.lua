@@ -20,11 +20,15 @@ map("n", "<C-_>", "gcc", { remap = true, desc = "Comment line (Ctrl+/)" })
 map("n", "<C-/>", "gcc", { remap = true, desc = "Comment line (Ctrl+/)" })
 map("v", "<C-_>", "gc", { remap = true, desc = "Comment" })
 map("v", "<C-/>", "gc", { remap = true, desc = "Comment" })
--- Ctrl+' (or Ctrl+`): show / hide the terminal panel, like VS Code; the shell keeps running when hidden
-local function term_toggle() S().terminal.toggle(nil, { win = { position = "bottom", height = 0.3 } }) end
+-- Ctrl+' (or Ctrl+`): the terminal panel, like VS Code (F5 runs in its Run tab)
 for _, k in ipairs({ "<C-`>", "<C-'>" }) do
-  map({ "n", "i", "t" }, k, term_toggle, { desc = "Terminal (Ctrl+')" })
+  map({ "n", "i", "t" }, k, function() require("runner").panel_toggle() end, { desc = "Terminal panel (Ctrl+')" })
 end
+for _, k in ipairs({ "<C-S-'>", '<C-">', "<C-S-`>", "<C-~>" }) do
+  map({ "n", "i", "t" }, k, function() require("runner").new_terminal() end, { desc = "New terminal tab (Ctrl+Shift+')" })
+end
+map("t", "<C-PageDown>", function() require("runner").next_tab(1) end, { desc = "Next terminal tab" })
+map("t", "<C-PageUp>", function() require("runner").next_tab(-1) end, { desc = "Previous terminal tab" })
 map({ "n", "i" }, "<F2>", vim.lsp.buf.rename, { desc = "Rename symbol" })
 map("n", "<F12>", vim.lsp.buf.definition, { desc = "Go to definition" })
 map({ "n", "i" }, "<C-.>", vim.lsp.buf.code_action, { desc = "Quick fix" })
