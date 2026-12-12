@@ -106,6 +106,8 @@ return {
       },
     },
     opts = {
+      -- Space e / Ctrl+E / Ctrl+B / Space h bring the explorer back on the tab it was on (Files or Git)
+      default_source = "last",
       window = {
         width = 32,
         mappings = {
