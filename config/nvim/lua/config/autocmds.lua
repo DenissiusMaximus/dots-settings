@@ -174,3 +174,15 @@ do
   -- OptionSet only for 'diff': without a pattern it ran on every option change of every plugin
   vim.api.nvim_create_autocmd("OptionSet", { pattern = "diff", callback = diff_cursorline })
 end
+
+-- Review marks (.nvim/review.json, see REVIEW.md): lua/review is loaded only for files of a repository
+-- that has such a file; BufReadPost places the marks again when the file was re-read
+vim.api.nvim_create_autocmd({ "BufReadPost", "BufWinEnter" }, {
+  callback = function(ev)
+    if package.loaded["review.buf"] then return require("review.buf").attach(ev.buf, ev.event == "BufReadPost") end
+    if vim.bo[ev.buf].buftype ~= "" then return end
+    local name = vim.api.nvim_buf_get_name(ev.buf)
+    local root = name ~= "" and vim.fs.root(name, ".git")
+    if root and (vim.uv or vim.loop).fs_stat(root .. "/.nvim/review.json") then require("review.buf").attach(ev.buf) end
+  end,
+})
