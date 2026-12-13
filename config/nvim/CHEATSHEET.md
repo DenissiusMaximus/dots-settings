@@ -21,7 +21,7 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - `nvim .` in the project folder — open this folder
 - **Space f p** — recent projects
 - **Ctrl+P** — find a file by name
-- **Space /** — search text in the whole project,  **Ctrl+F** — in the current file
+- **Space /** (or **Space .**, the same key on the Ukrainian layout) — search text in the whole project,  **Ctrl+F** — in the current file
 - **Shift+L / Shift+H** or **Ctrl+Tab** — next / previous tab,  **Alt+1…9** — tab by number,  **Ctrl+W** or wheel click — close tab
 
 ## Explorer (left)

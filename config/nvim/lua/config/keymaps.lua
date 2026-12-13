@@ -12,6 +12,8 @@ map({ "n", "i", "v" }, "<C-e>", "<cmd>Neotree focus<cr>", { desc = "Focus explor
 map({ "n", "i" }, "<C-f>", function() S().picker.lines() end, { desc = "Search in file" })
 map({ "n", "i" }, "<C-S-f>", function() S().picker.grep() end, { desc = "Search in project" })
 map("n", "<leader>/", function() S().picker.grep() end, { desc = "Search in project" })
+-- on the Ukrainian layout the "/" key types ".", so Space . is the same search (the scratch buffer stays on Space S)
+map("n", "<leader>.", function() S().picker.grep() end, { desc = "Search in project" })
 map({ "n", "i" }, "<C-z>", function()
   if editable() then return vim.cmd("undo") end
   if vim.bo.filetype == "neo-tree" then
