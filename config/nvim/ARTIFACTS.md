@@ -95,7 +95,7 @@ last frame. Errors in `setup` / `draw` are shown on the canvas.
 | `ui.flow(spec)` | creates a flow object (below) |
 | `ui.region(x, y, w, h, opts)` | clickable area (below) |
 | `ui.hint(default)` | bottom line: label of the hovered / focused region, else `default` text |
-| `ui.map(lhs, fn)` | extra buffer-local normal-mode key |
+| `ui.map(lhs, fn)` | extra buffer-local normal-mode key (never Space: it is the leader key, such maps are refused) |
 | `ui.open(file, line)` | open a file in the artifact's window (relative paths from the project root); the artifact stays as a tab |
 | `ui.close()`, `ui.restart()` | close / replay |
 | `ui.root`, `ui.git(args)` | project root; stdout of `git <args>` run there (`""` on failure) |
@@ -154,6 +154,9 @@ in reading order, Enter runs the focused region. `q` or Esc closes the artifact,
 To open a diff in a new tab: `on_click = function() vim.cmd("DiffviewOpen HEAD~1 -- " .. path) end`.
 
 ## Limits
+
+- Do not use Space for anything in an artifact (stepping, toggles): Space is the leader key of the whole config.
+  Use arrows / `h` `l` / Enter / letters instead.
 
 - One character = one cell. Wide characters and emoji (and combining marks) break the alignment: avoid them;
   box drawing, block and arrow characters are fine.

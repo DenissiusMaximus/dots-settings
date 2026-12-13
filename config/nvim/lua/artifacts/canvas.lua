@@ -121,6 +121,12 @@ function Canvas:reset()
 end
 
 function Canvas:map(lhs, fn, desc)
+  -- Space is the leader key (all menus start with it): never take it in an artifact
+  local l = lhs:lower()
+  if l:find("^<space>") or l:find("^<leader>") or lhs:sub(1, 1) == " " then
+    vim.notify("artifact: Space is the leader key, not mapped: " .. lhs, vim.log.levels.WARN)
+    return
+  end
   self.maps[lhs] = true
   vim.keymap.set("n", lhs, fn, { buffer = self.buf, nowait = true, silent = true, desc = desc })
 end
