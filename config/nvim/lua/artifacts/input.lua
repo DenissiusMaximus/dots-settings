@@ -5,6 +5,7 @@
 local api = vim.api
 local colors = require("artifacts.colors")
 local util = require("artifacts.util")
+local diag = require("artifacts.diag")
 
 local M = {}
 M.default_hint = "q close   r replay   Tab / j / k focus   Enter or click to open"
@@ -102,15 +103,11 @@ function M.hint(cv, default)
   return text
 end
 
-local function notify_err(err)
-  vim.notify("Artifact: " .. tostring(err), vim.log.levels.ERROR, { title = "Artifact" })
-end
-
 function M.activate(cv, r, source)
   local f = r and r.opts.on_click
   if not f then return false end
-  local ok, err = pcall(f, { canvas = cv, region = r, source = source })
-  if not ok then notify_err(err) end
+  local ok, err = diag.call(f, { canvas = cv, region = r, source = source })
+  if not ok then diag.report(cv.name, err) end
   vim.schedule(function() if api.nvim_buf_is_valid(cv.buf) then cv:redraw() end end)
   return true
 end

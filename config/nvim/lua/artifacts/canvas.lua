@@ -5,6 +5,7 @@ local api = vim.api
 local colors = require("artifacts.colors")
 local util = require("artifacts.util")
 local input = require("artifacts.input")
+local diag = require("artifacts.diag")
 
 local M = {}
 local Canvas = {}
@@ -117,13 +118,13 @@ function Canvas:reset()
   self.draw_fn, self.ms = nil, 0
   self.regions, self.order, self.focus_id, self.mouse = {}, {}, nil, nil
   self.frame, self.last, self.finished, self.failed = 0, nil, false, false
+  diag.clear(self.name) -- a reload may report the same error again
   input.attach(self)
 end
 
 function Canvas:map(lhs, fn, desc)
   -- Space is the leader key (all menus start with it): never take it in an artifact
-  local l = lhs:lower()
-  if l:find("^<space>") or l:find("^<leader>") or lhs:sub(1, 1) == " " then
+  if util.is_leader(lhs) then
     vim.notify("artifact: Space is the leader key, not mapped: " .. lhs, vim.log.levels.WARN)
     return
   end
@@ -197,6 +198,7 @@ end
 
 -- open a file in the artifact's window (relative paths: from the project root); the artifact stays as a tab
 function Canvas:open_file(file, line)
+  if type(file) ~= "string" then error("open: the file must be a string, got " .. type(file), 0) end
   local path = file
   if not (path:match("^%a:[/\\]") or path:match("^[/~]")) then path = (self.root or util.root()) .. "/" .. path end
   path = vim.fs.normalize(path)
@@ -324,24 +326,35 @@ function Canvas:stop_timer()
   end
 end
 
--- one frame: clear, draw, render. Returns what the draw function returned (false = stop)
+-- one frame: clear, draw, render. Returns what the draw function returned (false = stop).
+-- An error stops the animation and is shown on the canvas and (once) as a notification.
 function Canvas:paint(f)
   self.last = f
   self:clear()
   self.regions = {}
-  local ok, res = pcall(self.draw_fn, f)
+  local draw = self.draw_fn
+  local ok, res = diag.call(function()
+    local r = draw(f)
+    input.finish(self)
+    self:render()
+    return r
+  end)
   if not ok then
     self.failed = true
     self:clear()
-    local msg = "Artifact error: " .. tostring(res)
-    for i, l in ipairs(util.wrap(msg, math.max(10, self.w - 4))) do self:text(3, 1 + i, l, colors.hl(colors.p.red)) end
+    local red = colors.hl(colors.p.red)
+    local row = 2
+    local head, loc = unpack(vim.split(diag.format(self.name, res), "\n  at ", { plain = true }))
+    for _, w in ipairs(util.wrap(head, math.max(10, self.w - 4))) do
+      self:text(3, row, w, red)
+      row = row + 1
+    end
+    if loc then self:text(3, row + 1, "at " .. util.trunc(loc, self.w - 7, true), colors.hl(colors.p.dim)) end
     self:text(3, self.h, "q closes this tab", colors.hl(colors.p.dim))
-    self:render()
-    vim.schedule(function() vim.notify(msg, vim.log.levels.ERROR, { title = "Artifact" }) end)
+    pcall(self.render, self)
+    vim.schedule(function() diag.report(self.name, res) end)
     return false
   end
-  input.finish(self)
-  self:render()
   return res
 end
 
@@ -420,5 +433,7 @@ function M.setup()
   api.nvim_create_autocmd("VimLeavePre", { group = g, callback = function() input.leave() end })
   colors.on_change(function() for _, cv in pairs(by_buf) do cv:redraw() end end)
 end
+
+M.Canvas = Canvas -- the class: artifacts/check.lua derives an off-screen canvas from it
 
 return M

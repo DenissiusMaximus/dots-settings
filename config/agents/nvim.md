@@ -30,5 +30,6 @@ changed, metrics), you can create an artifact: a Lua file `<repo root>/.nvim/art
   project, the artifact opens by itself as a tab, and rewriting the file updates it in place. If the env var `NVIM`
   is set you run inside the user's Neovim, so it is certainly open. Without `NVIM` it may be open or not; the file
   works later as well: tell the user once that `:Artifact <name>` opens it (or `nvim -c "Artifact <name>"`).
+- After writing or changing an artifact, run the check from `ARTIFACTS.md` ("Check your artifact": `nvim --headless -l <config dir>/lua/artifacts/check.lua <file>`) and fix every ERROR before telling the user.
 - `.nvim/` is globally git-ignored; never commit artifacts.
 <!-- dots-settings:nvim:end -->

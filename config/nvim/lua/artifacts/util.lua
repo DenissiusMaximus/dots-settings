@@ -73,11 +73,40 @@ function M.root()
   return vim.fs.normalize(vim.fs.root(cwd, ".git") or cwd)
 end
 
+-- set by artifacts/check.lua: called as on_git_fail(args, stderr) when a git command fails
+M.on_git_fail = nil
+
 -- stdout of `git <args>` run in dir, "" when it fails
 function M.git(dir, args)
   local cmd = vim.list_extend({ "git", "-c", "core.quotepath=off" }, args)
   local ok, r = pcall(function() return vim.system(cmd, { cwd = dir, text = true }):wait(10000) end)
+  if not (ok and r.code == 0) and M.on_git_fail then M.on_git_fail(args, ok and r.stderr or tostring(r)) end
   return (ok and r.code == 0) and r.stdout or ""
+end
+
+-- "diff HEAD --numstat" -> { "diff", "HEAD", "--numstat" }. Whitespace separates arguments; "..." and '...' keep
+-- spaces inside one argument (the quotes are dropped).
+function M.split_args(s)
+  local out, cur, quote, has = {}, {}, nil, false
+  for ch in tostring(s):gmatch(".") do
+    if quote then
+      if ch == quote then quote = nil else cur[#cur + 1] = ch end
+    elseif ch == '"' or ch == "'" then
+      quote, has = ch, true
+    elseif ch:match("%s") then
+      if has then out[#out + 1] = table.concat(cur); cur, has = {}, false end
+    else
+      cur[#cur + 1], has = ch, true
+    end
+  end
+  if has then out[#out + 1] = table.concat(cur) end
+  return out
+end
+
+-- Space is the leader key (all menus start with it): artifacts never take it
+function M.is_leader(lhs)
+  local l = lhs:lower()
+  return l:find("^<space>") ~= nil or l:find("^<leader>") ~= nil or lhs:sub(1, 1) == " "
 end
 
 return M

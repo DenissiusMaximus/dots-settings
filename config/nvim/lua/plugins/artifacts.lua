@@ -1,4 +1,4 @@
--- Terminal artifacts (lua/artifacts, ARTIFACTS.md). Not a plugin: a spec only to define :Artifact at startup
+-- Terminal artifacts (lua/artifacts, ARTIFACTS.md). Not a plugin: a spec only to define :Artifact / :ArtifactCheck at startup
 -- (config/autocmds.lua is loaded later, after `nvim -c "Artifact x"` would run) and to start the folder watcher.
 -- Nothing heavy is required here: the modules load when an artifact is opened.
 return {
@@ -11,6 +11,11 @@ return {
         nargs = "?",
         complete = function(lead) return require("artifacts").complete(lead) end,
         desc = "Show an artifact (diagram / dashboard): built-in name, project name or file path",
+      })
+      vim.api.nvim_create_user_command("ArtifactCheck", function(o) require("artifacts.check").command(o.args) end, {
+        nargs = "?",
+        complete = function(lead) return require("artifacts").complete(lead) end,
+        desc = "Check an artifact (no argument: all of the project): errors with file:line, warnings",
       })
       local function watch() vim.schedule(function() require("artifacts.watch").start() end) end
       watch()

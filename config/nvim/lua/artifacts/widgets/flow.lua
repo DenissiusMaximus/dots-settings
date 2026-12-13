@@ -5,6 +5,7 @@
 -- spec = {
 --   nodes = { { id = "api", col = 2, row = 1, title = "API", lines = { "GET /users" }, color = "blue",
 --               open = { file = "src/api.js", line = 12 } },   -- open: the node is clickable and opens the file
+--                                     -- (also open = "src/api.js:12", lines = "one line")
 --             ... },                  -- position: col / row on a small grid (fractions allowed, e.g. row = 1.5),
 --                                     -- or explicit x, y (and w, h) in cells; size is taken from the text
 --   steps = { { from = "web", to = "api", text = "Caption of the step", color = "violet" } },
@@ -74,14 +75,23 @@ end
 local function new(cv, spec)
   local self = setmetatable({ cv = cv, spec = spec, step = 1, t0 = 0, byid = {}, nodes = spec.nodes or {},
     steps = spec.steps or {}, edges = {} }, Flow)
+  local ids = {}
   for _, n in ipairs(self.nodes) do
-    assert(n.id, "flow: a node needs an id")
+    assert(n.id ~= nil, "flow: a node needs an id")
     self.byid[n.id] = n
+    ids[#ids + 1] = tostring(n.id)
+    -- shorter forms: lines = "one line", open = "path/file.lua:12"
+    if type(n.lines) == "string" then n.lines = util.split_lines(n.lines) end
+    if type(n.open) == "string" then
+      local file, line = n.open:match("^(.+):(%d+)$")
+      n.open = { file = file or n.open, line = line and tonumber(line) or nil }
+    end
   end
   local seen = {}
   local function edge(e, from_step)
     for _, k in ipairs({ "from", "to" }) do
-      assert(self.byid[e[k]], ("flow: unknown node %q in a %s"):format(tostring(e[k]), from_step and "step" or "edge"))
+      assert(self.byid[e[k]], ("flow: unknown node %q in `%s` of a %s (known ids: %s)"):format(
+        tostring(e[k]), k, from_step and "step" or "edge", table.concat(ids, ", ")))
     end
     local key = e.from .. ">" .. e.to
     if not seen[key] then

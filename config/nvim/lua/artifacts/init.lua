@@ -4,6 +4,8 @@ local M = {}
 
 M.builtin = { "today", "review-marks" }
 
+local diag = require("artifacts.diag")
+
 local function notify(msg, level)
   vim.notify(msg, level or vim.log.levels.INFO, { title = "Artifact" })
 end
@@ -12,38 +14,40 @@ local function name_of(path) return vim.fn.fnamemodify(path, ":t:r") end
 
 local function artifacts_dir() return require("artifacts.util").root() .. "/.nvim/artifacts" end
 
--- the table an artifact file returns, or nil + error text
-local function load_file(path)
-  local chunk, err = loadfile(path)
-  if not chunk then return nil, err end
-  local ok, res = pcall(chunk)
-  if not ok then return nil, tostring(res) end
-  if type(res) ~= "table" then return nil, path .. ": the file must return a table" end
-  return res
-end
-
-local function validate(spec)
-  if type(spec.draw) == "function" and spec.flow then return "an artifact has either `draw` or `flow`, not both" end
-  if type(spec.draw) ~= "function" and type(spec.flow) ~= "table" then return "an artifact needs `draw = function(ui, frame)` or `flow = {...}`" end
-end
-
--- name / path -> spec, name; or nil, error text
+-- name / path -> spec, name, path (path: nil for a built-in); or nil, error (text or diag error object), name
 local function resolve(arg)
   local p = vim.fn.expand(arg)
   if arg:match("%.lua$") or arg:find("[/\\]") then
     p = vim.fn.fnamemodify(p, ":p")
     if not vim.uv.fs_stat(p) then return nil, "File not found: " .. arg end
-    local spec, err = load_file(p)
-    if not spec then return nil, err end
-    return spec, name_of(p)
+    local spec, err, abs = diag.load(p)
+    if not spec then return nil, err, name_of(p) end
+    return spec, name_of(p), abs
   end
   local proj = artifacts_dir() .. "/" .. arg .. ".lua"
   if vim.uv.fs_stat(proj) then
-    local spec, err = load_file(proj)
-    if not spec then return nil, err end
-    return spec, arg
+    local spec, err, abs = diag.load(proj)
+    if not spec then return nil, err, arg end
+    return spec, arg, abs
   end
   if vim.tbl_contains(M.builtin, arg) then return require("artifacts.builtin." .. arg), arg end
+  return nil, ("No artifact named %q (project folder: %s)"):format(arg, artifacts_dir())
+end
+
+-- absolute path of the file of an artifact given by name or path (project file, else built-in), or nil + error text
+function M.path_of(arg)
+  local p = vim.fn.expand(arg)
+  if arg:match("%.lua$") or arg:find("[/\\]") then
+    p = vim.fn.fnamemodify(p, ":p")
+    if vim.uv.fs_stat(p) then return vim.fs.normalize(p) end
+    return nil, "File not found: " .. arg
+  end
+  local proj = artifacts_dir() .. "/" .. arg .. ".lua"
+  if vim.uv.fs_stat(proj) then return proj end
+  if vim.tbl_contains(M.builtin, arg) then
+    local f = vim.api.nvim_get_runtime_file("lua/artifacts/builtin/" .. arg .. ".lua", false)[1]
+    if f then return vim.fs.normalize(f) end
+  end
   return nil, ("No artifact named %q (project folder: %s)"):format(arg, artifacts_dir())
 end
 
@@ -71,11 +75,16 @@ function M.complete(lead)
   return res
 end
 
-local function build(cv, ui, spec)
-  if spec.setup then spec.setup(ui) end
+-- The draw function of a spec and the frame time in ms: draw, ms; or nil + error object (setup / flow failed).
+function M.compile(cv, ui, spec)
+  if spec.setup then
+    local ok, e = diag.call(spec.setup, ui)
+    if not ok then return nil, e end
+  end
   local draw
   if spec.flow then
-    local f = ui.flow(spec.flow)
+    local ok, f = diag.call(ui.flow, spec.flow)
+    if not ok then return nil, f end
     draw = function(frame)
       ui.text({ x = 3, y = 1, text = spec.title or "", color = "violet", bold = true })
       local more = f:draw(frame)
@@ -86,7 +95,7 @@ local function build(cv, ui, spec)
     draw = function(frame) return spec.draw(ui, frame) end
   end
   local fps = spec.fps or 25
-  cv:animate(fps > 0 and math.floor(1000 / fps) or 0, draw)
+  return draw, fps > 0 and math.floor(1000 / fps) or 0
 end
 
 -- Show an artifact: a spec table, a path to a .lua file, or a name (project file or built-in).
@@ -94,25 +103,35 @@ end
 -- Returns the canvas.
 function M.open(what, opts)
   opts = opts or {}
-  local spec, name
+  local spec, name, path
   if type(what) == "table" then
-    spec, name = what, opts.name or (what.title or "artifact"):lower():gsub("[^%w]+", "-")
+    spec, name, path = what, opts.name or (what.title or "artifact"):lower():gsub("[^%w]+", "-"), opts.path
   else
-    spec, name = resolve(vim.trim(what))
-    if not spec then return notify(name, vim.log.levels.ERROR) end
+    spec, name, path = resolve(vim.trim(what))
+    if not spec then
+      diag.report(path, name) -- on failure: nil, the error, the artifact name (when the file was found)
+      return
+    end
   end
-  local err = validate(spec)
-  if err then return notify(name .. ": " .. err, vim.log.levels.ERROR) end
+  local errors = vim.tbl_filter(function(i) return i.level == "error" end, require("artifacts.spec").validate(spec))
+  if #errors > 0 then
+    local e = { diag = true, msg = errors[1].msg, file = path, line = path and diag.locate(path, errors[1]) or nil }
+    if #errors > 1 then e.msg = e.msg .. ("  (+%d more: run :ArtifactCheck)"):format(#errors - 1) end
+    diag.report(name, e)
+    return
+  end
 
   local canvas = require("artifacts.canvas")
   local existing = canvas.find(name)
   local cv = canvas.get(name)
   cv:reset()
   cv.root = require("artifacts.util").root()
-  local ok, e = pcall(build, cv, require("artifacts.ui")(cv, cv.root), spec)
-  if not ok then -- shown on the canvas and as a notification
-    cv:reset()
-    cv:animate(0, function() error(e, 0) end)
+  local draw, ms = M.compile(cv, require("artifacts.ui")(cv, cv.root), spec)
+  if draw then
+    cv:animate(ms, draw)
+  else -- shown on the canvas and as a notification
+    diag.report(name, ms)
+    cv:animate(0, function() error(ms, 0) end)
   end
   if opts.focus ~= false or not existing then cv:show() end
   return cv
@@ -131,14 +150,14 @@ end
 -- a file of <root>/.nvim/artifacts was created or changed (see watch.lua): open or reload it.
 -- A half-written file fails to load: it is tried once more shortly after.
 function M.on_file(path, retried)
-  local spec, err = load_file(path)
+  local spec, err = diag.load(path)
   if not spec then
     if not retried then return vim.defer_fn(function() M.on_file(path, true) end, 300) end
-    return notify(name_of(path) .. ": " .. tostring(err), vim.log.levels.ERROR)
+    return diag.report(name_of(path), err)
   end
   local name = name_of(path)
   local fresh = require("artifacts.canvas").find(name) == nil
-  if M.open(spec, { name = name, focus = fresh }) and fresh then notify("Artifact: " .. name) end
+  if M.open(spec, { name = name, path = path, focus = fresh }) and fresh then notify("Artifact: " .. name) end
 end
 
 return M

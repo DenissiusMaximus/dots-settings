@@ -127,11 +127,28 @@ function M.refresh()
   end
 end
 
--- palette name or "#rrggbb" -> "#rrggbb" (nil stays nil)
+-- colour words an agent is likely to write, mapped to the palette
+local alias = { orange = "peach", purple = "violet", magenta = "violet", pink = "violet", gray = "dim", grey = "dim",
+  muted = "dim", white = "fg", teal = "cyan" }
+
+-- is `spec` something M.c accepts: palette name, alias, "#rrggbb" or "#rgb"
+function M.valid(spec)
+  if type(spec) ~= "string" then return false end
+  return is_name[spec] or alias[spec] ~= nil or spec:match("^#%x%x%x%x%x%x$") ~= nil or spec:match("^#%x%x%x$") ~= nil
+end
+
+-- palette name (or alias) or "#rrggbb" ("#rgb" too) -> "#rrggbb" (nil / false stay nil)
 function M.c(spec)
-  if spec == nil then return nil end
+  if spec == nil or spec == false then return nil end
   if is_name[spec] then return M.p[spec] end
-  return spec
+  if type(spec) == "string" then
+    if alias[spec] then return M.p[alias[spec]] end
+    if spec:match("^#%x%x%x%x%x%x$") then return spec end
+    local r, g, b = spec:match("^#(%x)(%x)(%x)$")
+    if r then return "#" .. r .. r .. g .. g .. b .. b end
+  end
+  error(("unknown colour %s: use a palette name (%s) or \"#rrggbb\""):format(
+    type(spec) == "string" and ("%q"):format(spec) or type(spec), table.concat(M.names, " ")), 0)
 end
 
 -- `amount` (0..1) of the colour over the background: a tint for fills
