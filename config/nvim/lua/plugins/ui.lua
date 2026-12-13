@@ -42,7 +42,20 @@ return {
         file_panel = { { "n", "q", function() DiffCloseAll() end, { desc = "Close diff" } } },
         file_history_panel = { { "n", "q", "<cmd>DiffviewClose<cr>", { desc = "Close history" } } },
       },
+      -- review marks (.nvim/review.json, see REVIEW.md) on the staged versions and fresh after commits
+      hooks = {
+        diff_buf_read = function(buf, ctx) require("review.buf").attach_diff(buf, ctx) end,
+        view_opened = function(view)
+          local root = view.adapter and view.adapter.ctx and view.adapter.ctx.toplevel
+          if root then require("review").check(root) end
+        end,
+      },
     },
+    config = function(_, opts)
+      require("diffview").setup(opts)
+      -- review marks: their own group on top of the file list (lua/review/diffview.lua)
+      require("review.diffview").patch()
+    end,
   },
 
   -- Suggestions like in VS Code:
@@ -132,6 +145,13 @@ return {
         },
       },
       git_status = {
+        -- review marks next to the git status (Ctrl+, → "in the explorer Git tab"; off by default)
+        components = {
+          git_status = function(config, node, state)
+            local orig = require("neo-tree.sources.git_status.components").git_status
+            return require("review").neotree_status(orig, config, node, state)
+          end,
+        },
         window = {
           mappings = {
             ["+"] = "git_add_file",
@@ -166,6 +186,21 @@ return {
         keymap = { accept = false, next = "<M-]>", prev = "<M-[>", dismiss = "<C-]>" },
       },
     },
+  },
+
+  -- Status line: "◆ 3" when the repository has review marks (shown once lua/review is loaded)
+  {
+    "nvim-lualine/lualine.nvim",
+    opts = function(_, opts)
+      table.insert(opts.sections.lualine_x, 1, {
+        function() return require("review").status() end,
+        cond = function() return package.loaded["review"] ~= nil and require("review").status() ~= "" end,
+        color = function()
+          local l = package.loaded["review"] and require("review").status_level
+          return l and { fg = Snacks.util.color(l.hl .. "Sign") } or nil
+        end,
+      })
+    end,
   },
 
   -- Tab bar always visible (even with one file)
