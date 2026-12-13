@@ -62,6 +62,48 @@ if ! grep -qxF '.nvim/' "$ignore"; then
     echo '.nvim/' >> "$ignore"
 fi
 
+# Кладе блок config/agents/nvim.md (разом з маркерами) в інструкції агента $1: старий блок між маркерами
+# замінюється, або блок дописується в кінець; решта файлу, його кінці рядків і порожній файл не чіпаються.
+agent_block() {
+    local file="$1" blk="$2" b='<!-- dots-settings:nvim:begin -->' e='<!-- dots-settings:nvim:end -->'
+    local tmp nl=$'\n' crlf=
+    mkdir -p "$(dirname "$file")"
+    tmp="$(mktemp)"
+    if [ -s "$file" ] && [ -n "$(head -n1 "$file" | tr -cd '\r')" ]; then crlf=1; nl=$'\r\n'; fi
+    # блок із кінцями рядків файлу
+    if [ -n "$crlf" ]; then sed 's/\r$//; s/$/\r/' "$blk" > "$tmp"; else sed 's/\r$//' "$blk" > "$tmp"; fi
+    if [ -s "$file" ] && grep -qF "$b" "$file" && grep -qF "$e" "$file"; then
+        local out; out="$(mktemp)"
+        awk -v b="$b" -v e="$e" -v blk="$tmp" '
+            BEGIN { while ((getline l < blk) > 0) block = block l "\n" }
+            { line = $0; sub(/\r$/, "", line) }
+            skip { if (index(line, e)) skip = 0; next }
+            !done && index(line, b) { printf "%s", block; done = 1; if (!index(line, e)) skip = 1; next }
+            { print }
+        ' "$file" > "$out"
+        cat "$out" > "$file"; rm -f "$out"
+    else
+        if [ -s "$file" ]; then
+            [ -n "$(tail -c1 "$file")" ] && printf '%s' "$nl" >> "$file"
+            [ -n "$(tail -n1 "$file" | tr -d '\r')" ] && printf '%s' "$nl" >> "$file"
+        fi
+        cat "$tmp" >> "$file"
+    fi
+    rm -f "$tmp"
+}
+
+echo "==> Агенти: як користуватись позначками рев'ю та артефактами (Claude Code, Codex, Copilot CLI)"
+targets=("$HOME/.claude/CLAUDE.md")
+[ -n "${CLAUDE_CONFIG_DIR:-}" ] && targets+=("$CLAUDE_CONFIG_DIR/CLAUDE.md")
+targets+=("${CODEX_HOME:-$HOME/.codex}/AGENTS.md" "$HOME/.copilot/copilot-instructions.md" "$HOME/.agents/AGENTS.md")
+declare -A seen=()
+for t in "${targets[@]}"; do
+    [ -n "${seen[$t]:-}" ] && continue
+    seen[$t]=1
+    agent_block "$t" config/agents/nvim.md
+    echo "   $t"
+done
+
 echo "==> Патчі caelestia (далі pacman-хук застосовує їх сам після оновлень)"
 [ -x /etc/caelestia-patches/apply.sh ] && sudo /etc/caelestia-patches/apply.sh || true
 [ -x "$HOME/.config/quickshell/nexus-lite/build.sh" ] && "$HOME/.config/quickshell/nexus-lite/build.sh" || true

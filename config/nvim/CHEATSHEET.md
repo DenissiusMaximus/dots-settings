@@ -106,6 +106,11 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - After a commit the marks of the committed files disappear by themselves;
   on / off and where to show them — **Ctrl+,**
 
+## Artifacts (diagrams and dashboards)
+- `:Artifact today` — what changed in this repo today;  `:Artifact review-marks` — how review marks work;  `:Artifact` — choose
+- It is a tab like a file (`artifact://name`):  **q** — close,  **r** — replay,  **Tab / Enter** or the mouse — click nodes, bars, columns
+  (they open a file or a diff). Claude writes `.nvim/artifacts/<name>.lua` (format: ARTIFACTS.md), the tab opens by itself
+
 ## Markdown
 - .md files are shown pretty right in the editor (headings, tables, checkboxes, code);
   the line under the cursor shows the raw text so you can edit it

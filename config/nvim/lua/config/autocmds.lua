@@ -1,7 +1,7 @@
 -- Open the explorer on start (without stealing focus from the file)
 vim.api.nvim_create_autocmd("VimEnter", {
   callback = function()
-    if vim.bo.filetype == "gitcommit" or vim.o.diff or not require("usersettings").get("explorer_on_start") then return end
+    if vim.bo.filetype == "gitcommit" or vim.bo.filetype == "artifact" or vim.o.diff or not require("usersettings").get("explorer_on_start") then return end
     vim.schedule(function() vim.cmd("Neotree show") end)
   end,
 })

@@ -217,6 +217,8 @@ irm https://raw.githubusercontent.com/DenissiusMaximus/dots-settings/master/wind
 .NET SDK, Python, ripgrep, fd, lazygit, LLVM, шрифт JetBrainsMono Nerd Font, tree-sitter CLI і Claude Code,
 кладе `config/nvim` у `%LOCALAPPDATA%\nvim` (старий конфіг зберігає як `nvim.bak-<дата>`),
 конфіг WezTerm `windows/wezterm.lua` у `~/.wezterm.lua` і встановлює плагіни.
+Також (і `install.sh` на Linux) вписує блок `config/agents/nvim.md` про позначки рев'ю й артефакти в глобальні
+інструкції агентів (Claude Code, Codex, Copilot CLI) між маркерами `dots-settings:nvim`: повторний запуск його замінює.
 
 Термінал — WezTerm: як kitty на Linux, він передає в nvim усі комбінації (Ctrl+Tab, Ctrl+', Shift+Alt+F…).
 Розмір шрифту — Ctrl+= / Ctrl+- / Ctrl+0 / Ctrl+колесо. Тема «System» на Windows — Catppuccin Mocha.

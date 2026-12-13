@@ -11,6 +11,40 @@ $repo = 'https://github.com/DenissiusMaximus/dots-settings.git'
 
 function Step($t) { Write-Host "`n==> $t" -ForegroundColor Cyan }
 
+# Puts $block (the text between the dots-settings:nvim markers, markers included) into the instruction file
+# of an agent: replaces the old block, or appends it; the rest of the file, its line endings and BOM stay.
+function Set-AgentBlock($path, $block) {
+    $begin = '<!-- dots-settings:nvim:begin -->'
+    $end = '<!-- dots-settings:nvim:end -->'
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $dir = Split-Path $path
+    if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
+    $text = ''
+    $bom = $false
+    if (Test-Path $path) {
+        $bytes = [IO.File]::ReadAllBytes($path)
+        $bom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+        $text = [IO.File]::ReadAllText($path)
+    }
+    $eol = "`n"
+    if ($text.Contains("`r`n")) { $eol = "`r`n" }
+    $body = ($block.Trim() -replace "`r`n", "`n") -replace "`n", $eol
+    $i = $text.IndexOf($begin)
+    $j = -1
+    if ($i -ge 0) { $j = $text.IndexOf($end, $i) }
+    if ($i -ge 0 -and $j -gt $i) {
+        $new = $text.Substring(0, $i) + $body + $text.Substring($j + $end.Length)
+    } elseif ($text.Length -eq 0) {
+        $new = $body + $eol
+    } else {
+        $sep = $eol + $eol
+        if ($text.EndsWith($eol + $eol)) { $sep = '' } elseif ($text.EndsWith($eol)) { $sep = $eol }
+        $new = $text + $sep + $body + $eol
+    }
+    if ($new -ceq $text -and (Test-Path $path)) { return }
+    [IO.File]::WriteAllText($path, $new, (New-Object System.Text.UTF8Encoding($bom)))
+}
+
 if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
     throw 'winget is missing. Install "App Installer" from the Microsoft Store and run this again.'
 }
@@ -109,6 +143,25 @@ if ($lines -notcontains '.nvim/') {
     [IO.File]::AppendAllText($ignore, $sep + ".nvim/`n")
 }
 Write-Host "  $ignore"
+
+Step 'Agents: how to use review marks and artifacts (Claude Code, Codex, Copilot CLI)'
+# one block between markers in the global instruction file of each agent that is used here; run again = replaced
+$block = [IO.File]::ReadAllText((Join-Path $src 'config\agents\nvim.md'))
+$targets = @((Join-Path $HOME '.claude\CLAUDE.md'))
+if ($env:CLAUDE_CONFIG_DIR) { $targets += (Join-Path $env:CLAUDE_CONFIG_DIR 'CLAUDE.md') }
+$codex = $env:CODEX_HOME
+if (-not $codex) { $codex = Join-Path $HOME '.codex' }
+$targets += (Join-Path $codex 'AGENTS.md')
+$targets += (Join-Path $HOME '.copilot\copilot-instructions.md')
+$targets += (Join-Path $HOME '.agents\AGENTS.md')
+$done = @()
+foreach ($t in $targets) {
+    $full = [IO.Path]::GetFullPath($t)
+    if ($done -contains $full.ToLower()) { continue }
+    $done += $full.ToLower()
+    Set-AgentBlock $full $block
+    Write-Host "  $full"
+}
 
 Step 'Installing Neovim plugins (takes a minute or two)'
 nvim --headless '+Lazy! restore' '+qa'
