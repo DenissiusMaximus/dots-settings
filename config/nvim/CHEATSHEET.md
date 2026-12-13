@@ -98,6 +98,14 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - **] h / [ h** — next / previous change
 - **Space g f** — history of the current file
 
+## Review marks (what Claude flagged as important)
+- Claude writes them into `.nvim/review.json` of the repo (format: REVIEW.md); never committed
+- **Space g d** — marked files on top (◆ Important), marked changes in a brighter colour,
+  ◆ and the note at the line;  **K** on it — the whole note
+- **] r / [ r** — next / previous mark,  **Space g m** — list of all marks
+- After a commit the marks of the committed files disappear by themselves;
+  on / off and where to show them — **Ctrl+,**
+
 ## Markdown
 - .md files are shown pretty right in the editor (headings, tables, checkboxes, code);
   the line under the cursor shows the raw text so you can edit it
