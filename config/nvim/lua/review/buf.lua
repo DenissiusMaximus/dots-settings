@@ -8,6 +8,7 @@ local ns_track = api.nvim_create_namespace("review_track") -- invisible ranges t
 local ns_diff = api.nvim_create_namespace("review_diff")   -- decorations shown in diff windows only
 local ns_edit = api.nvim_create_namespace("review_edit")   -- … in normal windows (levels with editor = true)
 local ns_tint = api.nvim_create_namespace("review_tint")   -- backgrounds, drawn per window
+local ns_lines = api.nvim_create_namespace("review_lines") -- notes above the code in diff windows + blank lines opposite
 local scoped = api.nvim__ns_set ~= nil -- window-scoped namespaces (nvim 0.11+); without: marks show everywhere
 local states = {} -- buf -> { c, rel, marks = { { entry, ids, stale } } }
 local have = { diff = false, edit = false } -- are there diff / normal windows to draw into
@@ -62,7 +63,51 @@ local function short(s, n)
   return vim.fn.strchars(s) > n and (vim.fn.strcharpart(s, 0, n - 1) .. "…") or s
 end
 
--- signs, numbers and notes from the tracked ranges, into the diff / editor namespaces
+local function note_text(mk)
+  local e = mk.entry
+  local note = e.note or "(no note)"
+  if e.whole then note = "whole file: " .. note end
+  if mk.stale then note = "(outdated) " .. note end
+  return note
+end
+
+-- the note as virtual lines above the code: the sign, then the text word-wrapped to the window width
+-- (virtual lines never wrap by themselves)
+local function note_lines(mk, width)
+  local l = mk.entry.level
+  local sign = mk.stale and l.stale or l.sign
+  local hs, hn = l.hl .. (mk.stale and "Stale" or "Sign"), l.hl .. (mk.stale and "StaleNote" or "Note")
+  local indent = string.rep(" ", vim.fn.strdisplaywidth(sign) + 1)
+  width = math.max(20, width - #indent - 1)
+  local out, cur = {}, ""
+  for _, para in ipairs(vim.split(note_text(mk), "\n")) do
+    for word in para:gmatch("%S+") do
+      local try = cur == "" and word or (cur .. " " .. word)
+      if cur ~= "" and vim.fn.strdisplaywidth(try) > width then
+        table.insert(out, cur)
+        cur = word
+      else
+        cur = try
+      end
+    end
+    table.insert(out, cur)
+    cur = ""
+  end
+  local vl = {}
+  for i, t in ipairs(out) do
+    table.insert(vl, { { i == 1 and sign .. " " or indent, i == 1 and hs or hn }, { t, hn } })
+  end
+  return vl
+end
+
+-- text width of a window (without number / sign columns)
+local function text_width(w)
+  local info = vim.fn.getwininfo(w)[1]
+  return info and (info.width - info.textoff) or vim.o.columns
+end
+
+-- signs, numbers and notes from the tracked ranges, into the diff / editor namespaces.
+-- Notes "above" in diff windows are placed by layout() (they need both sides of the diff)
 local function draw(buf)
   api.nvim_buf_clear_namespace(buf, ns_diff, 0, -1)
   api.nvim_buf_clear_namespace(buf, ns_edit, 0, -1)
@@ -74,9 +119,6 @@ local function draw(buf)
     if have.diff or not scoped then table.insert(targets, ns_diff) end
     if scoped and have.edit and review.opt(l, "editor") then table.insert(targets, ns_edit) end
     for _, ns in ipairs(targets) do
-      local note = e.note or "(no note)"
-      if e.whole then note = "whole file: " .. note end
-      if mk.stale then note = "(outdated) " .. note end
       for i, id in ipairs(mk.ids) do
         local m = api.nvim_buf_get_extmark_by_id(buf, ns_track, id, { details = true })
         if m[1] then
@@ -84,9 +126,12 @@ local function draw(buf)
           if l.number and not mk.stale and not e.whole then
             opts.end_row, opts.end_col, opts.number_hl_group = m[3].end_row or m[1], 0, l.hl .. "Number"
           end
-          if i == 1 and l.note then
-            opts.virt_text = { { "  " .. (mk.stale and l.stale or l.sign) .. " " .. short(note, l.note_width), l.hl .. (mk.stale and "StaleNote" or "Note") } }
+          if i == 1 and l.note == "eol" then
+            opts.virt_text = { { "  " .. (mk.stale and l.stale or l.sign) .. " " .. short(note_text(mk), l.note_width), l.hl .. (mk.stale and "StaleNote" or "Note") } }
             opts.virt_text_pos, opts.hl_mode = "eol", "combine"
+          elseif i == 1 and l.note == "above" and ns == ns_edit then
+            local w = vim.iter(vim.fn.win_findbuf(buf)):find(function(x) return not vim.wo[x].diff end)
+            opts.virt_lines, opts.virt_lines_above = note_lines(mk, w and text_width(w) or vim.o.columns), true
           end
           pcall(api.nvim_buf_set_extmark, buf, ns, m[1], 0, opts)
         end
@@ -102,7 +147,7 @@ local function detach(buf)
   end
   states[buf] = nil
   if api.nvim_buf_is_valid(buf) then
-    for _, ns in ipairs({ ns_track, ns_diff, ns_edit }) do api.nvim_buf_clear_namespace(buf, ns, 0, -1) end
+    for _, ns in ipairs({ ns_track, ns_diff, ns_edit, ns_lines }) do api.nvim_buf_clear_namespace(buf, ns, 0, -1) end
   end
 end
 
@@ -136,6 +181,7 @@ local function build(buf, c, rel)
   states[buf] = st
   draw(buf)
   M.map_k(buf)
+  M.relayout()
 end
 
 -- normal file buffers; force: place the marks again even if the buffer has them (file re-read)
@@ -176,6 +222,7 @@ function M.refresh(c)
     end
   end
   M.gen = (M.gen or 0) + 1
+  M.relayout()
 end
 
 -- ---------- which windows show what ----------
@@ -193,6 +240,7 @@ local function update_scope()
     have = h
     for buf in pairs(states) do if api.nvim_buf_is_valid(buf) then draw(buf) end end
   end
+  M.relayout()
 end
 
 -- ---------- diff backgrounds ----------
@@ -222,7 +270,70 @@ local function scan(w)
   end)
 end
 
-local plans = {} -- tab -> { key, rows = { [win] = { [row] = { level, kind } } } }
+-- ---------- notes above the code in diffs ----------
+-- Virtual lines are not part of the diff, so the other side gets as many blank virtual lines at the
+-- matching place. Virtual lines above a line are drawn above its filler lines; the note goes above
+-- the nearest line (going up from the mark) where both sides start a row together, and the blanks
+-- above the line of the other side that starts there.
+local laid = {} -- buffers with note / blank lines
+local function layout()
+  for b in pairs(laid) do if api.nvim_buf_is_valid(b) then api.nvim_buf_clear_namespace(b, ns_lines, 0, -1) end end
+  laid = {}
+  if scoped then
+    local wins = vim.tbl_filter(function(w) return api.nvim_win_get_config(w).relative == "" and vim.wo[w].diff end, api.nvim_list_wins())
+    if #wins == 0 then return end
+    api.nvim__ns_set(ns_lines, { wins = wins })
+  end
+  for _, tab in ipairs(api.nvim_list_tabpages()) do
+    local wins = vim.tbl_filter(function(w) return vim.wo[w].diff end, api.nvim_tabpage_list_wins(tab))
+    for _, w in ipairs(wins) do
+      local b = api.nvim_win_get_buf(w)
+      local st, info = states[b], nil
+      local other = #wins == 2 and (wins[1] == w and wins[2] or wins[1]) or nil
+      -- K shows the note on both sides of the diff
+      if st and other and not vim.b[api.nvim_win_get_buf(other)].review_k then M.map_k(api.nvim_win_get_buf(other)) end
+      for _, mk in ipairs(st and st.marks or {}) do
+        local l = mk.entry.level
+        local m = mk.ids[1] and api.nvim_buf_get_extmark_by_id(b, ns_track, mk.ids[1], {})
+        if l.note == "above" and review.opt(l, "enabled") and m and m[1] then
+          local vl, row = note_lines(mk, text_width(w)), m[1]
+          if other then
+            info = info or { mine = scan(w), other = scan(other) }
+            local d, o, starts = info.mine, info.other, {}
+            for x = 1, o.n do starts[o.vrow[x] - o.fill[x]] = x end
+            local r = row + 1
+            while r > 1 and not starts[d.vrow[r] - d.fill[r]] do r = r - 1 end
+            local ol = starts[d.vrow[r] - d.fill[r]]
+            row = r - 1
+            if ol then
+              local ob = api.nvim_win_get_buf(other)
+              local blank = {}
+              for _ = 1, #vl do table.insert(blank, { { "", "" } }) end
+              pcall(api.nvim_buf_set_extmark, ob, ns_lines, ol - 1, 0, { virt_lines = blank, virt_lines_above = true })
+              laid[ob] = true
+            end
+          end
+          pcall(api.nvim_buf_set_extmark, b, ns_lines, row, 0, { virt_lines = vl, virt_lines_above = true })
+          laid[b] = true
+        end
+      end
+    end
+  end
+end
+
+-- once per event loop turn, after the windows have settled
+local pending = false
+function M.relayout()
+  if pending then return end
+  pending = true
+  vim.schedule(function()
+    pending = false
+    local ok, err = pcall(layout)
+    if not ok then vim.notify_once("review marks: " .. tostring(err), vim.log.levels.DEBUG) end
+  end)
+end
+
+local plans = {} -- tab -> { key, rows = { [win] = { [row] = { level, kind, mk } } } }
 local function plan(win)
   local tab = api.nvim_win_get_tabpage(win)
   local wins, key, marked = {}, { M.gen or 0 }, false
@@ -270,11 +381,11 @@ local function plan(win)
                 if v and ((v >= h[1] and v <= h[2]) or (not h[3] and (v == h[1] - 1 or v == h[2] + 1))) then
                   for x = h[1], h[2] do
                     local old = hunk_level[x]
-                    if not old or l.rank < old.rank then hunk_level[x] = l end
+                    if not old or l.rank < old.level.rank then hunk_level[x] = { level = l, mk = mk } end
                   end
                 end
               end
-              if not d.kind[line] then p.rows[w][line - 1] = { level = l, kind = "context" } end
+              if not d.kind[line] then p.rows[w][line - 1] = { level = l, kind = "context", mk = mk } end
             end
           end
         end
@@ -286,10 +397,10 @@ local function plan(win)
     local d, mine = info[w], states[api.nvim_win_get_buf(w)] ~= nil
     p.rows[w] = p.rows[w] or {}
     for l = 1, d.n do
-      local lv = d.kind[l] and hunk_level[d.vrow[l]]
-      if lv then
+      local h = d.kind[l] and hunk_level[d.vrow[l]]
+      if h then
         -- a line that only the old side has is a deleted line
-        p.rows[w][l - 1] = { level = lv, kind = (not mine and d.kind[l] == "add") and "delete" or d.kind[l] }
+        p.rows[w][l - 1] = { level = h.level, mk = h.mk, kind = (not mine and d.kind[l] == "add") and "delete" or d.kind[l] }
       end
     end
   end
@@ -424,27 +535,38 @@ function M.jump(dir)
   go()
 end
 
--- K on a marked line (where the marks are shown): the whole note in a float; false elsewhere
-function M.hover()
+-- K on a marked line (where the marks are shown): the whole note in a float; false elsewhere.
+-- In a diff also on the old side, for hunks that touch a mark. first_only: only on a mark's first line
+function M.hover(first_only)
   local buf, win = api.nvim_get_current_buf(), api.nvim_get_current_win()
-  local st = states[buf]
-  if not st or (scoped and not vim.wo[win].diff and not vim.iter(st.marks):any(function(mk) return review.opt(mk.entry.level, "editor") end)) then return false end
-  local row = api.nvim_win_get_cursor(win)[1] - 1
-  local lines = {}
-  for _, mk in ipairs(st.marks) do
-    local e = mk.entry
-    for _, id in ipairs(mk.ids) do
-      local m = api.nvim_buf_get_extmark_by_id(buf, ns_track, id, { details = true })
-      if m[1] and (e.whole and row == 0 or (row >= m[1] and row <= (m[3].end_row or m[1]))) then
-        table.insert(lines, ("**%s %s**%s%s"):format(e.level.sign, e.level.label, mk.stale and " (outdated: the marked code changed)" or "",
-          e.whole and " — whole file" or ""))
-        vim.list_extend(lines, vim.split(e.note or "(no note)", "\n"))
-        table.insert(lines, "")
-        break
+  local st, row = states[buf], api.nvim_win_get_cursor(win)[1] - 1
+  local found = {}
+  if st and (not scoped or vim.wo[win].diff or vim.iter(st.marks):any(function(mk) return review.opt(mk.entry.level, "editor") end)) then
+    for _, mk in ipairs(st.marks) do
+      for i, id in ipairs(mk.ids) do
+        local m = api.nvim_buf_get_extmark_by_id(buf, ns_track, id, { details = true })
+        local last = first_only and m[1] or (m[1] and (m[3].end_row or m[1]))
+        if m[1] and review.opt(mk.entry.level, "enabled") and (not first_only or i == 1) and row >= m[1] and row <= last then
+          table.insert(found, mk)
+          break
+        end
       end
     end
   end
-  if #lines == 0 then return false end
+  if #found == 0 and not first_only and vim.wo[win].diff then
+    local p = plan(win)
+    local info = p and p.rows[win] and p.rows[win][row]
+    if info and info.mk then table.insert(found, info.mk) end
+  end
+  if #found == 0 then return false end
+  local lines = {}
+  for _, mk in ipairs(found) do
+    local e = mk.entry
+    table.insert(lines, ("**%s %s**%s%s"):format(e.level.sign, e.level.label, mk.stale and " (outdated: the marked code changed)" or "",
+      e.whole and " — whole file" or ""))
+    vim.list_extend(lines, vim.split(e.note or "(no note)", "\n"))
+    table.insert(lines, "")
+  end
   table.remove(lines)
   vim.lsp.util.open_floating_preview(lines, "markdown", { border = "rounded", focus_id = "review_note", max_width = 80 })
   return true
@@ -458,12 +580,31 @@ function M.map_k(buf)
     if #vim.lsp.get_clients({ bufnr = 0, method = "textDocument/hover" }) > 0 then return vim.lsp.buf.hover() end
     vim.cmd("normal! K")
   end, { buffer = buf, desc = "Hover / review note" })
+  vim.b[buf].review_k = true
 end
 
 local group = api.nvim_create_augroup("review_buf", { clear = true })
 api.nvim_create_autocmd({ "WinNew", "WinClosed", "BufWinEnter", "TabEnter", "VimResized" }, { group = group, callback = function() vim.schedule(update_scope) end })
 api.nvim_create_autocmd("OptionSet", { group = group, pattern = "diff", callback = function() vim.schedule(update_scope) end })
-api.nvim_create_autocmd("DiffUpdated", { group = group, callback = function() M.gen = (M.gen or 0) + 1 end })
+api.nvim_create_autocmd("DiffUpdated", { group = group, callback = function() M.gen = (M.gen or 0) + 1; M.relayout() end })
+-- notes are wrapped to the window width
+api.nvim_create_autocmd({ "WinResized", "VimResized" }, {
+  group = group,
+  callback = function()
+    for buf in pairs(states) do if api.nvim_buf_is_valid(buf) then draw(buf) end end
+    M.relayout()
+  end,
+})
+-- optional: the note pops up by itself on the first line of a mark (level option float_on_hold)
+api.nvim_create_autocmd("CursorHold", {
+  group = group,
+  callback = function()
+    if not states[api.nvim_get_current_buf()] then return end
+    for _, l in ipairs(review.levels) do
+      if review.opt(l, "float_on_hold") then return M.hover(true) end
+    end
+  end,
+})
 api.nvim_create_autocmd("BufWipeout", { group = group, callback = function(ev) detach(ev.buf) end })
 api.nvim_create_autocmd("LspAttach", {
   group = group,

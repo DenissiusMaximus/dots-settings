@@ -28,7 +28,7 @@ global git excludes file). Create the `.nvim` folder if it is missing.
 | `level` | no  | `"important"` (the default). Unknown levels are ignored |
 | `lines` | no  | list of single lines (`40`) and ranges (`[10, 25]`), 1-based, in the current working-tree file. **No `lines` = the whole file** |
 | `text`  | no  | the first marked line (trimmed, or a distinctive part of it). If the code moved, the mark follows it (searched ±50 lines); if it is gone, the mark is shown as outdated (◇) |
-| `note`  | yes, in practice | one short sentence: what changed and why the reviewer should look. Shown next to the code (first ~50 characters) and in full on K |
+| `note`  | yes, in practice | one short sentence: what changed and why the reviewer should look. Shown above the marked code, wrapped to the window, and in a float on K |
 
 Top level:
 
@@ -75,9 +75,9 @@ Do not mark formatting, renames, tests, comments or mechanical changes.
 ## In Neovim
 
 - **Space g d** — the diff: marked files on top (◆ Important), marked hunks in a stronger colour on
-  both sides, ◆ on the first marked line, coloured line numbers, the note at the end of the line.
+  both sides, ◆ on the first marked line, coloured line numbers, the note above the marked code.
 - **]r / [r** — next / previous mark (continues into the next marked file).
-- **K** on a marked line — the whole note.
+- **K** on a marked line (either side of the diff) — the whole note.
 - **Space g m** — list of all marks with preview; `:ReviewQuickfix` — the same into quickfix.
 - **Ctrl+,** — per level: on / off, the group on top of the diff, marks also in the editor,
   the explorer Git tab (`none` / `mark` / `top`).

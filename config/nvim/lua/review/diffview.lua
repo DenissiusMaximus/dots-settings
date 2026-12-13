@@ -26,7 +26,7 @@ local function groups(panel)
           local n, note = 0, nil
           for _, e in ipairs(entries) do
             if e.level == l then
-              n = n + (e.whole and 1 or #e.ranges)
+              n = n + 1
               note = note or e.note or (e.whole and "whole file" or "(no note)")
             end
           end

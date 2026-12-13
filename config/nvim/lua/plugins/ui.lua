@@ -203,6 +203,28 @@ return {
     end,
   },
 
+  -- K: on a review-marked line the whole note (lua/review), elsewhere LSP hover as before.
+  -- LazyVim maps K per buffer when the language server starts, so it is changed there
+  {
+    "neovim/nvim-lspconfig",
+    opts = {
+      servers = {
+        ["*"] = {
+          keys = {
+            {
+              "K",
+              function()
+                if package.loaded["review.buf"] and require("review.buf").hover() then return end
+                return vim.lsp.buf.hover()
+              end,
+              desc = "Hover / review note",
+            },
+          },
+        },
+      },
+    },
+  },
+
   -- Tab bar always visible (even with one file)
   {
     "akinsho/bufferline.nvim",

@@ -17,7 +17,9 @@ local win32 = vim.fn.has("win32") == 1
 --   editor       also show the marks in normal (non-diff) windows
 --   diff_tint    stronger diff background on marked hunks (false: off); alphas of the diff colours
 --   number       coloured bold line numbers on marked lines
---   note         the mark's note at the end of its first line (max note_width characters)
+--   note         the mark's note: "above" (lines above the mark, wrapped to the window) | "eol" (at the end of
+--                its first line, cut at note_width characters) | false
+--   float_on_hold the whole note pops up by itself when the cursor rests on a mark's first line (K always works)
 --   tint         background of marked lines in normal windows (only with editor = true; false: off)
 -- enabled / diff_section / explorer / editor can also be changed in Ctrl+, (Settings).
 M.levels = {
@@ -25,7 +27,7 @@ M.levels = {
     name = "important", label = "Important", color = "auto", sign = "◆", stale = "◇",
     enabled = true, diff_section = true, explorer = "none", editor = false,
     diff_tint = { add = 0.40, delete = 0.42, change = 0.30, text = 0.55, context = 0.10 },
-    number = true, note = true, note_width = 50, tint = false,
+    number = true, note = "above", note_width = 50, float_on_hold = false, tint = false,
   },
 }
 M.default_level = "important" -- marks without "level"
@@ -404,19 +406,24 @@ local function buf_root(buf)
   return M.root_of(dir)
 end
 
--- "◆ 3" when the repository of the current file has marks
+-- "◆ 7" when the repository of the current file has marks, "◆ 2/7" when 2 of them are in this file
 function M.status()
-  local root = buf_root(api.nvim_get_current_buf())
+  local buf = api.nvim_get_current_buf()
+  local root = buf_root(buf)
   if not root then return "" end
-  local c, n, top = M.get(root), 0, nil
+  local c, n, here, top = M.get(root), 0, 0, nil
+  local rel = vim.bo[buf].buftype == "" and M.rel(root, api.nvim_buf_get_name(buf))
+  local mine = rel and c.files[key(rel)]
   for _, e in ipairs(c.entries) do
     if on(e.level) then
-      n = n + math.max(1, #e.ranges)
+      n = n + 1
+      if mine and vim.tbl_contains(mine, e) then here = here + 1 end
       if not top or e.level.rank < top.rank then top = e.level end
     end
   end
   M.status_level = top
-  return n > 0 and (top.sign .. " " .. n) or ""
+  if n == 0 then return "" end
+  return top.sign .. " " .. (here > 0 and (here .. "/") or "") .. n
 end
 
 -- staged files of a commit have marks: a reminder, never blocks the commit
@@ -424,7 +431,7 @@ function M.commit_note(root, files)
   local c, n = M.get(root), 0
   for _, f in ipairs(files) do
     for _, e in ipairs(c.files[key(f)] or {}) do
-      if on(e.level) then n = n + math.max(1, #e.ranges) end
+      if on(e.level) then n = n + 1 end
     end
   end
   if n > 0 then
