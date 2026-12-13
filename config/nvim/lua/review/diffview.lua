@@ -53,6 +53,30 @@ function M.patch()
   local renderer, hl, utils = require("diffview.renderer"), require("diffview.hl"), require("diffview.utils")
   FilePanel.review_patched = true
   local update, render, highlight = FilePanel.update_components, FilePanel.render, FilePanel.highlight_file
+  local redraw = FilePanel.redraw
+  local ns = vim.api.nvim_create_namespace("review_diffview_notes")
+
+  -- the note under each file of the group: virtual lines, so the cursor never lands on them;
+  -- they do not wrap, whatever does not fit the panel is just cut off
+  function FilePanel:redraw()
+    redraw(self)
+    pcall(vim.api.nvim_buf_clear_namespace, self.bufid, ns, 0, -1)
+    local r = self.review
+    if not (r and r.struct) then return end
+    pcall(function()
+      for i, grp in ipairs(r.groups) do
+        local s = r.struct["group" .. i]
+        for j, f in ipairs(grp.files) do
+          local comp = s.files[j].comp
+          if comp.lstart >= 0 then
+            vim.api.nvim_buf_set_extmark(self.bufid, ns, comp.lstart, 0, {
+              virt_lines = { { { "    " .. f.note, grp.level.hl .. "Note" } } },
+            })
+          end
+        end
+      end
+    end)
+  end
 
   -- one more component right after the repository path, with a group per level
   function FilePanel:update_components()
@@ -117,7 +141,6 @@ function M.patch()
           if file.kind == "staged" then fc:add_text(" staged", "DiffviewFilePanelPath") end
           fc:add_text(" " .. file.parent_path, "DiffviewFilePanelPath")
           fc:ln()
-          fc:add_line("    " .. short(f.note, 36), l.hl .. "Note")
         end
         s.margin.comp:add_line()
       end
