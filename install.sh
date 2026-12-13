@@ -48,6 +48,20 @@ sync_dir config "$HOME/.config" "$BACKUP/config"
 sync_dir home   "$HOME"         "$BACKUP/home"
 [ -d etc ] && sync_dir etc /etc "$BACKUP/etc" sudo
 
+echo "==> Git: .nvim/ (позначки рев'ю з nvim) ніколи не потрапляє в коміти"
+# у глобальний файл винятків: core.excludesFile, якщо задано, інакше типовий для git
+# ${XDG_CONFIG_HOME:-~/.config}/git/ignore; рядок додається один раз
+ignore="$(git config --global core.excludesFile || true)"
+ignore="${ignore/#\~/$HOME}"
+[ -n "$ignore" ] || ignore="${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore"
+mkdir -p "$(dirname "$ignore")"
+touch "$ignore"
+if ! grep -qxF '.nvim/' "$ignore"; then
+    # файл без переносу в кінці: спершу перенос, щоб не дописати до останнього рядка
+    [ -s "$ignore" ] && [ -n "$(tail -c1 "$ignore")" ] && echo >> "$ignore"
+    echo '.nvim/' >> "$ignore"
+fi
+
 echo "==> Патчі caelestia (далі pacman-хук застосовує їх сам після оновлень)"
 [ -x /etc/caelestia-patches/apply.sh ] && sudo /etc/caelestia-patches/apply.sh || true
 [ -x "$HOME/.config/quickshell/nexus-lite/build.sh" ] && "$HOME/.config/quickshell/nexus-lite/build.sh" || true

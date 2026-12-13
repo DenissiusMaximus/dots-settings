@@ -91,6 +91,24 @@ if (Test-Path $wt) {
     } catch { Write-Warning "Windows Terminal font was not set: $_" }
 }
 
+Step 'Git: .nvim/ (review marks of nvim) is never committed'
+# into the global excludes file: core.excludesFile if set, else git's default %XDG_CONFIG_HOME%\git\ignore
+# or ~\.config\git\ignore. The line is added once.
+$ignore = git config --global core.excludesFile
+if (-not $ignore) {
+    $base = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $HOME '.config' }
+    $ignore = Join-Path $base 'git\ignore'
+}
+$ignore = $ignore -replace '^~', $HOME
+New-Item -ItemType Directory -Force (Split-Path $ignore) | Out-Null
+$lines = if (Test-Path $ignore) { @(Get-Content $ignore) } else { @() }
+if ($lines -notcontains '.nvim/') {
+    $raw = if (Test-Path $ignore) { [IO.File]::ReadAllText($ignore) } else { '' }
+    $sep = if ($raw -and -not $raw.EndsWith("`n")) { "`n" } else { '' }
+    [IO.File]::AppendAllText($ignore, $sep + ".nvim/`n")
+}
+Write-Host "  $ignore"
+
 Step 'Installing Neovim plugins (takes a minute or two)'
 nvim --headless '+Lazy! restore' '+qa'
 
