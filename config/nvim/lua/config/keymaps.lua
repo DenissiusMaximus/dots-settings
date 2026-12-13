@@ -260,6 +260,18 @@ local function open_link()
   end
   open_url(u)
 end
+-- Mouse side buttons: back / forward through the places you were (jump list), like VS Code.
+-- From the explorer / a terminal it acts in the code window you came from.
+local function jump(key)
+  return function()
+    if vim.bo.buftype ~= "" and vim.bo.buftype ~= "help" then vim.cmd("wincmd p") end
+    if vim.fn.mode() ~= "n" then vim.cmd("stopinsert") end
+    pcall(vim.cmd, vim.api.nvim_replace_termcodes("normal! " .. vim.v.count1 .. key, true, false, true))
+  end
+end
+map({ "n", "i", "v", "t" }, "<X1Mouse>", jump("<C-o>"), { desc = "Back (mouse side button)" })
+map({ "n", "i", "v", "t" }, "<X2Mouse>", jump("<C-i>"), { desc = "Forward (mouse side button)" })
+
 map("n", "<leader>j", open_link, { desc = "Open link in the browser" })
 map("t", "<C-Space>j", open_link, { desc = "Open link in the browser" })
 map({ "n", "i", "t" }, "<C-LeftMouse>", function()

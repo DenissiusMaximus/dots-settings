@@ -25,6 +25,10 @@ o.swapfile = false
 -- arrows / Backspace at the start or end of a line move to the previous / next line (like VS Code)
 o.whichwrap = "b,s,<,>,[,]"
 
+-- Back / forward (mouse side buttons, Ctrl+O / Ctrl+I) like VS Code: going back and then jumping somewhere
+-- new drops the "forward" places, and the view (scroll position) comes back too
+o.jumpoptions = "stack,view"
+
 -- Windows: PowerShell as the shell (terminal panel, F5 sends PowerShell syntax), pwsh 7 if installed.
 -- Set by hand: LazyVim.terminal.setup is not loaded yet here and failed silently, leaving cmd.exe
 if vim.fn.has("win32") == 1 then

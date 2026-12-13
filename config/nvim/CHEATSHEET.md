@@ -22,6 +22,7 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 - **Space f p** — recent projects
 - **Ctrl+P** — find a file by name
 - **Space /** (or **Space .**, the same key on the Ukrainian layout) — search text in the whole project,  **Ctrl+F** — in the current file
+- **Mouse side buttons** back / forward (or **Ctrl+O** / **Ctrl+I**) — back to the places you were, like VS Code
 - **Shift+L / Shift+H** or **Ctrl+Tab** — next / previous tab,  **Alt+1…9** — tab by number,  **Ctrl+W** or wheel click — close tab
 
 ## Explorer (left)
