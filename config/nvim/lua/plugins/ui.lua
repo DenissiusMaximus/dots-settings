@@ -269,4 +269,9 @@ return {
       end
     end,
   },
+  -- Space . is the project search (on the Ukrainian layout the "/" key types "."); scratch stays on Space S
+  {
+    "folke/snacks.nvim",
+    keys = { { "<leader>.", false } },
+  },
 }
