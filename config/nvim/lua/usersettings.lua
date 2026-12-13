@@ -99,6 +99,7 @@ function M.apply(k)
       end
     end
   end
+  if k and k:match("^review_") and package.loaded["review"] then require("review").refresh_all() end
   if (not k or k == "copilot") and package.loaded["copilot"] then
     pcall(vim.cmd, M.get("copilot") and "Copilot enable" or "Copilot disable")
   end
@@ -130,23 +131,32 @@ local items = {
     end,
     label = "Editor font size…", value = function() local d = M.get("font_delta") or 0; return (d >= 0 and "+" or "") .. d .. " pt" end },
   { action = function() require("theme").pick() end, label = "Theme…" },
+  -- + review marks settings per level, from lua/review (menu_items)
 }
+
+-- a setting that is not saved yet shows its default (review marks: the defaults are in lua/review)
+local function value(item)
+  local v = M.get(item.key)
+  if v == nil then v = item.default end
+  return v
+end
 
 local function show(item)
   if item.action then return item.value and item.value() or "" end
-  local v = M.get(item.key)
+  local v = value(item)
   if item.values then return item.names[v] or tostring(v) end
   return v and "✓ on" or "✗ off"
 end
 
 function M.menu()
-  vim.ui.select(items, {
+  local all = vim.list_extend(vim.list_slice(items), require("review").menu_items())
+  vim.ui.select(all, {
     prompt = "Settings (Enter — change)",
     format_item = function(i) return ("%-48s %s"):format(i.label, show(i)) end,
   }, function(item)
     if not item then return end
     if item.action then return item.action() end
-    local v = M.get(item.key)
+    local v = value(item)
     if item.values then
       local idx = 1
       for n, val in ipairs(item.values) do if val == v then idx = n end end

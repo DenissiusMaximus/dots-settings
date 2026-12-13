@@ -87,6 +87,8 @@ local function edit_message(cwd, msg, files)
     local ok, out = git({ "commit", "-F", "-" }, cwd, text)
     vim.notify(out, ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = ok and "Committed" or "Commit failed" })
     refresh()
+    -- marks of the committed files are dropped
+    if ok then pcall(function() require("review").check(cwd) end) end
     if ok and push then M.push() end
   end
   for _, mode in ipairs({ "n", "i" }) do
@@ -105,7 +107,10 @@ function M.commit()
   local _, staged = git({ "diff", "--cached", "--name-only" }, cwd)
   local function go()
     local _, names = git({ "diff", "--cached", "--name-only" }, cwd)
-    local n = #vim.split(names, "\n", { trimempty = true })
+    local list = vim.split(names, "\n", { trimempty = true })
+    local n = #list
+    -- review marks on the staged files: a reminder to look at them (never blocks the commit)
+    pcall(function() require("review").commit_note(cwd, list) end)
     local _, diff = git({ "diff", "--cached" }, cwd)
     generate(cwd, diff, function(msg) edit_message(cwd, msg, n .. (n == 1 and " file" or " files")) end)
   end
