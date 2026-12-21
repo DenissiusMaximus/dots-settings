@@ -8,6 +8,7 @@ local AUTOSTART = {
     { name = "Desktop shell (Caelestia or Noctalia, chosen in Nexus)", cmd = "~/.config/hypr/scripts/shell-ctl.sh start" },
     { name = "Workspace overview (SUPER + Tab)", cmd = "qs -c overview -d" },
     { name = "Clipboard history", cmd = "wl-paste --watch cliphist store" },
+    { name = "Light effects in power saver mode", cmd = "~/.config/hypr/scripts/power-effects.sh" },
     { name = "Allow root apps on the screen", cmd = "xhost +SI:localuser:root" },
 }
 

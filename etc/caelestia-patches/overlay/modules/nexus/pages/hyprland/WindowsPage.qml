@@ -194,6 +194,20 @@ PageBase {
             onSelected: item => HyprSettings.set("animations.speed", item.value)
         }
 
+        // Power saver
+        SectionHeader {
+            text: Tr.tr("Power saver")
+        }
+
+        ToggleRow {
+            first: true
+            last: true
+            text: Tr.tr("Light effects in power saver mode")
+            subtext: Tr.tr("Opaque windows, no shadows and cheaper blur: smoother and easier on the battery")
+            checked: HyprSettings.get("powerSaver.lightEffects", true)
+            onToggled: HyprSettings.set("powerSaver.lightEffects", checked)
+        }
+
         // Floating memory
         SectionHeader {
             text: Tr.tr("Floating memory")
