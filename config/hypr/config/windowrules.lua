@@ -16,7 +16,8 @@ hl.window_rule({
 })
 
 -- Gaming
-local gamingApps = "^(steam_app.*|gamescope)$"
+-- cs2 and dota2 are native games without a steam_app class, so they are listed by name
+local gamingApps = "^(steam_app.*|gamescope|cs2|dota2)$"
 local gamingWorkspace = "name:gaming"
 
 hl.window_rule({ match = { content = "game" }, workspace = gamingWorkspace })
@@ -36,6 +37,12 @@ hl.window_rule({
     size             = { "monitor_w", "monitor_h" },
     sync_fullscreen  = true,
 })
+-- Watching a match without touching the mouse must not lock the screen
+hl.window_rule({ match = { class = gamingApps }, idle_inhibit = "fullscreen" })
+-- Tearing (Nexus -> Displays & system): lower input lag, visible tear lines
+if S("games.tearing", false) then
+    hl.window_rule({ match = { class = gamingApps }, immediate = true })
+end
 hl.window_rule({
     match = {
         class         = "^(steam_app.*)$",

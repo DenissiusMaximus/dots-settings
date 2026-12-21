@@ -146,6 +146,13 @@ PageBase {
         }
 
         ToggleRow {
+            text: Tr.tr("Tearing in games")
+            subtext: Tr.tr("Lower input lag in fullscreen games, at the cost of visible tear lines")
+            checked: HyprSettings.get("games.tearing", false)
+            onToggled: HyprSettings.set("games.tearing", checked)
+        }
+
+        ToggleRow {
             text: Tr.tr("Window swallowing")
             subtext: Tr.tr("A terminal hides while an app it launched is open")
             checked: HyprSettings.get("misc.swallow", true)

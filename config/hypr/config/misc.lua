@@ -2,6 +2,10 @@ hl.config({
     dwindle = {
         preserve_split = true,
     },
+    general = {
+        -- Allows tearing only for games that have the rule in windowrules.lua
+        allow_tearing = S("games.tearing", false),
+    },
     ecosystem = {
         no_update_news = true,
         no_donation_nag = true,

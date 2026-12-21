@@ -201,11 +201,21 @@ PageBase {
 
         ToggleRow {
             first: true
-            last: true
             text: Tr.tr("Light effects in power saver mode")
             subtext: Tr.tr("Opaque windows, no shadows and cheaper blur: smoother and easier on the battery")
             checked: HyprSettings.get("powerSaver.lightEffects", true)
             onToggled: HyprSettings.set("powerSaver.lightEffects", checked)
+        }
+
+        StepperRow {
+            last: true
+            label: Tr.tr("Brightness limit in power saver mode")
+            subtext: Tr.tr("Restored when you leave power saver (%, 100 = no limit)")
+            value: HyprSettings.get("powerSaver.maxBrightness", 35)
+            from: 10
+            to: 100
+            stepSize: 5
+            onMoved: v => HyprSettings.set("powerSaver.maxBrightness", Math.round(v))
         }
 
         // Floating memory
