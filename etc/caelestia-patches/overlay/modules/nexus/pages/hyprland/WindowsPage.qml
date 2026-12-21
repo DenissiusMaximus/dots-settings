@@ -178,6 +178,13 @@ PageBase {
             onToggled: HyprSettings.set("animations.enabled", checked)
         }
 
+        ToggleRow {
+            text: Tr.tr("Smoother frames on a slow GPU")
+            subtext: Tr.tr("Buffers an extra frame under load, at the cost of slight latency")
+            checked: HyprSettings.get("render.newScheduling", true)
+            onToggled: HyprSettings.set("render.newScheduling", checked)
+        }
+
         SelectRow {
             last: true
             label: Tr.tr("Animation speed")
