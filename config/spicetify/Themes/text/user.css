@@ -1127,3 +1127,7 @@ button[data-testid="control-button-npv-episodes"] svg {
 .main-nowPlayingBar-extraControls {
     opacity: 0.85;
 }
+/* the profile letter is centred by its own line height */
+.Root__globalNav [style*="line-height: 32px"] {
+    line-height: 32px !important;
+}
