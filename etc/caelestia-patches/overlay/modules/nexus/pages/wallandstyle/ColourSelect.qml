@@ -33,22 +33,25 @@ PageBase {
         MenuItem { text: Tr.trCtx("Monochrome", "M3 scheme variant name"); value: "monochrome" }
     ]
 
-    // Panel opacity that comes with the macos scheme (frosted glass), and the shell's defaults
-    readonly property var glass: ({ base: 0.75, layers: 0.3 })
-    readonly property var solid: ({ base: 0.85, layers: 0.4 })
+    // Panel opacity that comes with each macos glass scheme; the rest use the shell's defaults
+    readonly property var opacityPresets: ({
+            "macos/graphite": { base: 0.75, layers: 0.3 },
+            "macos/liquid": { base: 0.45, layers: 0.22 },
+            "macos/frosted": { base: 0.6, layers: 0.25 }
+        })
+    readonly property var defaultOpacity: ({ base: 0.85, layers: 0.4 })
 
-    // Swap the opacity preset when entering/leaving macos; hand-tuned values are left alone
-    function applyOpacity(name: string): void {
-        if ((name === "macos") === (Colours.scheme === "macos"))
-            return;
+    // Swap the opacity preset together with the scheme; hand-tuned values are left alone
+    function applyOpacity(name: string, flavour: string): void {
+        const from = root.opacityPresets[`${Colours.scheme}/${Colours.flavour}`] ?? root.defaultOpacity;
+        const preset = root.opacityPresets[`${name}/${flavour}`];
+        const to = preset ?? root.defaultOpacity;
         const t = GlobalConfig.appearance.transparency;
-        const from = name === "macos" ? root.solid : root.glass;
-        const to = name === "macos" ? root.glass : root.solid;
         if (Math.abs(t.base - from.base) < 0.001 && Math.abs(t.layers - from.layers) < 0.001) {
             t.base = to.base;
             t.layers = to.layers;
         }
-        if (name === "macos")
+        if (preset)
             t.enabled = true;
     }
 
@@ -61,7 +64,7 @@ PageBase {
     }
 
     function setScheme(name: string, flavour: string): void {
-        root.applyOpacity(name);
+        root.applyOpacity(name, flavour);
         Quickshell.execDetached(["caelestia", "scheme", "set", "--notify", "-n", name, "-f", flavour]);
     }
 

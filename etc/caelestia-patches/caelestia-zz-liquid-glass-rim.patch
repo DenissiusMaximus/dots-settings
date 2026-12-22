@@ -1,0 +1,16 @@
+--- a/modules/drawers/ContentWindow.qml
++++ b/modules/drawers/ContentWindow.qml
+@@ -154,8 +154,11 @@
+         layer.enabled: true
+         layer.effect: MultiEffect {
+             shadowEnabled: true
+-            blurMax: 15
+-            shadowColor: Qt.alpha(Colours.palette.m3shadow, Math.max(0, root.shadowOpacity))
++            // macos liquid: a thin bright rim (specular edge of the glass) instead of the dark shadow
++            readonly property bool liquid: Colours.scheme === "macos" && Colours.flavour === "liquid"
++
++            blurMax: liquid ? 4 : 15
++            shadowColor: liquid ? Qt.alpha("#ffffff", Math.max(0, root.shadowOpacity / 0.7)) : Qt.alpha(Colours.palette.m3shadow, Math.max(0, root.shadowOpacity))
+         }
+ 
+         BlobGroup {

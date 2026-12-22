@@ -1,9 +1,9 @@
 {
     "appearance": {
         "transparency": {
-            "base": 0.75,
+            "base": 0.45,
             "enabled": true,
-            "layers": 0.3
+            "layers": 0.22
         }
     },
     "background": {
@@ -73,8 +73,8 @@
         }
     },
     "border": {
-        "thickness": 0,
-        "rounding": 10
+        "rounding": 10,
+        "thickness": 0
     },
     "dashboard": {
         "enabled": true

@@ -1,8 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components.controls
+import qs.services
 import qs.modules.nexus.common
 import qs.modules.nexus.pages.hyprland
 
@@ -42,6 +44,25 @@ PageBase {
     function syncFrame(rounding: real, gap: real): void {
         GlobalConfig.border.rounding = Math.round(rounding + gap);
     }
+
+    // Glass material of the current scheme (see decorations.lua), "default" for all other schemes
+    readonly property string glass: Colours.scheme === "macos" && ["liquid", "frosted"].includes(Colours.flavour) ? Colours.flavour : "default"
+    readonly property var terminalOpacity: ({ liquid: 0.6, frosted: 0.6, default: 0.75 })
+
+    function setTerminalOpacity(value: real): void {
+        HyprSettings.set(`glass.${root.glass}.terminalOpacity`, value);
+        // After HyprSettings has written the file
+        terminalTimer.restart();
+    }
+
+    resources: [
+        Timer {
+            id: terminalTimer
+
+            interval: 900
+            onTriggered: Quickshell.execDetached(["sh", "-c", "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/glass-terminal.sh\""])
+        }
+    ]
 
     title: Tr.tr("Windows & look")
 
@@ -160,7 +181,7 @@ PageBase {
 
         StepperRow {
             label: Tr.tr("Blur size")
-            subtext: Tr.tr("Blur radius")
+            subtext: root.glass === "default" ? Tr.tr("Blur radius") : Tr.tr("Blur radius (this scheme uses the Glass settings below)")
             value: HyprSettings.get("decoration.blur.size", 5)
             from: 1
             to: 20
@@ -195,6 +216,113 @@ PageBase {
             from: 1
             to: 8
             onMoved: v => HyprSettings.set("decoration.blur.passes", Math.round(v))
+        }
+
+        // Glass (macos liquid / frosted schemes)
+        SectionHeader {
+            text: root.glass === "liquid" ? Tr.tr("Liquid glass") : root.glass === "frosted" ? Tr.tr("Frosted glass") : Tr.tr("Terminal")
+        }
+
+        StepperRow {
+            visible: root.glass === "liquid"
+            first: true
+            label: Tr.tr("Refraction")
+            subtext: Tr.tr("How strongly the background bends at the window edges (px)")
+            value: HyprSettings.get("glass.liquid.refraction", 40)
+            from: 0
+            to: 48
+            stepSize: 4
+            onMoved: v => HyprSettings.set("glass.liquid.refraction", Math.round(v))
+        }
+
+        StepperRow {
+            visible: root.glass === "liquid"
+            label: Tr.tr("Edge width")
+            subtext: Tr.tr("Width of the curved glass edge (px)")
+            value: HyprSettings.get("glass.liquid.edge", 44)
+            from: 4
+            to: 128
+            stepSize: 4
+            onMoved: v => HyprSettings.set("glass.liquid.edge", Math.round(v))
+        }
+
+        StepperRow {
+            visible: root.glass === "liquid"
+            label: Tr.tr("Clarity")
+            subtext: Tr.tr("How much of the sharp background shows through (%)")
+            value: Math.round(HyprSettings.get("glass.liquid.clarity", 0.1) * 100)
+            from: 0
+            to: 100
+            stepSize: 5
+            onMoved: v => HyprSettings.set("glass.liquid.clarity", Math.round(v) / 100)
+        }
+
+        StepperRow {
+            visible: root.glass === "liquid"
+            label: Tr.tr("Colour fringes")
+            subtext: Tr.tr("Rainbow split of the light at the edges (%)")
+            value: Math.round(HyprSettings.get("glass.liquid.aberration", 0.12) * 100)
+            from: 0
+            to: 25
+            stepSize: 1
+            onMoved: v => HyprSettings.set("glass.liquid.aberration", Math.round(v) / 100)
+        }
+
+        StepperRow {
+            visible: root.glass === "liquid"
+            label: Tr.tr("Brightness")
+            subtext: Tr.tr("Brightness behind the glass (%), lower is easier to read")
+            value: Math.round(HyprSettings.get("glass.liquid.brightness", 0.65) * 100)
+            from: 30
+            to: 120
+            stepSize: 5
+            onMoved: v => HyprSettings.set("glass.liquid.brightness", Math.round(v) / 100)
+        }
+
+        StepperRow {
+            visible: root.glass === "liquid"
+            label: Tr.tr("Glass blur")
+            subtext: Tr.tr("Blur radius behind the glass")
+            value: HyprSettings.get("glass.liquid.blurSize", 4)
+            from: 1
+            to: 20
+            stepSize: 1
+            onMoved: v => HyprSettings.set("glass.liquid.blurSize", Math.round(v))
+        }
+
+        StepperRow {
+            visible: root.glass === "frosted"
+            first: true
+            label: Tr.tr("Dimming")
+            subtext: Tr.tr("How much the background is darkened (%)")
+            value: Math.round(HyprSettings.get("glass.frosted.dim", 0.3) * 100)
+            from: 0
+            to: 80
+            stepSize: 5
+            onMoved: v => HyprSettings.set("glass.frosted.dim", Math.round(v) / 100)
+        }
+
+        StepperRow {
+            visible: root.glass === "frosted"
+            label: Tr.tr("Glass blur")
+            subtext: Tr.tr("Blur radius behind the glass")
+            value: HyprSettings.get("glass.frosted.blurSize", 9)
+            from: 1
+            to: 20
+            stepSize: 1
+            onMoved: v => HyprSettings.set("glass.frosted.blurSize", Math.round(v))
+        }
+
+        StepperRow {
+            first: root.glass === "default"
+            last: true
+            label: Tr.tr("Terminal opacity")
+            subtext: Tr.tr("Background of the terminal (%), remembered separately for each glass scheme")
+            value: Math.round(HyprSettings.get(`glass.${root.glass}.terminalOpacity`, root.terminalOpacity[root.glass]) * 100)
+            from: 10
+            to: 100
+            stepSize: 5
+            onMoved: v => root.setTerminalOpacity(Math.round(v) / 100)
         }
 
         // Animations

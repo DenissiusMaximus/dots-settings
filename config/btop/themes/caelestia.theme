@@ -1,5 +1,5 @@
 # Main background, empty for terminal default, need to be empty if you want transparent background
-theme[main_bg]=#1e1e20
+theme[main_bg]=#242427
 
 # Main text color
 theme[main_fg]=#ffffff
@@ -11,19 +11,19 @@ theme[title]=#ffffff
 theme[hi_fg]=#f5f5f7
 
 # Background color of selected item in processes box
-theme[selected_bg]=#29292b
+theme[selected_bg]=#333336
 
 # Foreground color of selected item in processes box
 theme[selected_fg]=#f5f5f7
 
 # Color of inactive/disabled text
-theme[inactive_fg]=#c7c7cc
+theme[inactive_fg]=#d1d1d6
 
 # Color of text appearing on top of graphs, i.e uptime and current network graph scaling
 theme[graph_text]=#ffffff
 
 # Background color of the percentage meters
-theme[meter_bg]=#c7c7cc
+theme[meter_bg]=#d1d1d6
 
 # Misc colors for processes box including mini cpu graphs, details memory graph and details status text
 theme[proc_misc]=#ffffff
@@ -35,7 +35,7 @@ theme[net_box]=#f08a84
 theme[proc_box]=#82b4f0
 
 # Box divider line and small boxes line color
-theme[div_line]=#6c6c70
+theme[div_line]=#7c7c82
 
 # Temperature graph color (Green -> Yellow -> Red)
 theme[temp_start]=#7fd69a

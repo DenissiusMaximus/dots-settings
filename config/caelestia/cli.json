@@ -1,0 +1,5 @@
+{
+    "theme": {
+        "postHook": "~/.config/hypr/scripts/glass-terminal.sh"
+    }
+}
