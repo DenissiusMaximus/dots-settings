@@ -138,7 +138,22 @@ BIND = bind -- used by float_memory.lua (SUPER + H)
 
 -- Window manipulation
 bind(mainMod .. " + Escape",      hl.dsp.exec_cmd("hyprctl kill"))
-bind(mainMod .. " + Q",           hl.dsp.window.close())
+-- Close window. Games ask first (Nexus -> Displays & system), so a slip of the finger
+-- does not end the match. Same classes as gamingApps in windowrules.lua.
+local function isGame(win)
+    local class = tostring(win.class or "")
+    if class:find("^steam_app") or class == "gamescope" or class == "cs2" or class == "dota2" then return true end
+    local ok, content = pcall(function() return win.content_type or win.content end)
+    return ok and tostring(content) == "game"
+end
+bind(mainMod .. " + Q", function()
+    local win = hl.get_active_window()
+    if win and S("games.confirmClose", true) and isGame(win) then
+        hl.exec_cmd("~/.config/hypr/scripts/close-window.sh")
+    else
+        hl.dispatch(hl.dsp.window.close())
+    end
+end)
 -- SUPER + H (toggle float + remember per app) is defined in config/float_memory.lua
 bind(mainMod .. " + D",           hl.dsp.window.fullscreen({ mode = 1 }))
 bind(mainMod .. " + F",           hl.dsp.window.fullscreen())

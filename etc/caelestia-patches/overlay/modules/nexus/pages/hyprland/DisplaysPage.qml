@@ -153,6 +153,13 @@ PageBase {
         }
 
         ToggleRow {
+            text: Tr.tr("Ask before closing a game")
+            subtext: Tr.tr("SUPER + Q on a game shows a confirmation first")
+            checked: HyprSettings.get("games.confirmClose", true)
+            onToggled: HyprSettings.set("games.confirmClose", checked)
+        }
+
+        ToggleRow {
             text: Tr.tr("Window swallowing")
             subtext: Tr.tr("A terminal hides while an app it launched is open")
             checked: HyprSettings.get("misc.swallow", true)
