@@ -12,17 +12,17 @@
   "appWorkspaces": [
     {
       "class": "[Ss]potify",
-      "workspace": "3",
+      "workspace": "4",
       "silent": false
     },
     {
       "class": "org\\.telegram\\.desktop",
-      "workspace": "3",
+      "workspace": "4",
       "silent": false
     },
     {
       "class": "discord",
-      "workspace": "3",
+      "workspace": "4",
       "silent": false
     }
   ],
@@ -59,10 +59,23 @@
     "swallow": true,
     "middleClickPaste": false
   },
-  "monitors": [],
+  "monitors": [
+    {
+      "output": "eDP-1",
+      "mode": "1920x1080@60.00",
+      "position": "auto",
+      "scale": 1
+    },
+    {
+      "output": "HDMI-A-1",
+      "mode": "2560x1440@144.00",
+      "position": "auto",
+      "scale": 1
+    }
+  ],
   "mirror": {
-    "from": "eDP-1",
-    "to": "HDMI-A-1"
+    "from": "",
+    "to": ""
   },
   "autostart": [],
   "binds": [],
