@@ -37,6 +37,12 @@ PageBase {
         }
     ]
 
+    // The shell draws its own rounded frame around the windows: keep it concentric with them,
+    // otherwise the two corners do not match
+    function syncFrame(rounding: real, gap: real): void {
+        GlobalConfig.border.rounding = Math.round(rounding + gap);
+    }
+
     title: Tr.tr("Windows & look")
 
     ColumnLayout {
@@ -67,7 +73,10 @@ PageBase {
             value: HyprSettings.get("general.gapsOut", 4)
             from: 0
             to: 100
-            onMoved: v => HyprSettings.set("general.gapsOut", Math.round(v))
+            onMoved: v => {
+                HyprSettings.set("general.gapsOut", Math.round(v));
+                root.syncFrame(HyprSettings.get("decoration.rounding", 10), v);
+            }
         }
 
         StepperRow {
@@ -99,7 +108,10 @@ PageBase {
             value: HyprSettings.get("decoration.rounding", 10)
             from: 0
             to: 40
-            onMoved: v => HyprSettings.set("decoration.rounding", Math.round(v))
+            onMoved: v => {
+                HyprSettings.set("decoration.rounding", Math.round(v));
+                root.syncFrame(v, HyprSettings.get("general.gapsOut", 4));
+            }
         }
 
         StepperRow {
@@ -153,6 +165,26 @@ PageBase {
             from: 1
             to: 20
             onMoved: v => HyprSettings.set("decoration.blur.size", Math.round(v))
+        }
+
+        StepperRow {
+            label: Tr.tr("Blur vibrancy")
+            subtext: Tr.tr("How vivid the colours behind transparent surfaces are (%)")
+            value: Math.round(HyprSettings.get("decoration.blur.vibrancy", 0.5) * 100)
+            from: 0
+            to: 100
+            stepSize: 5
+            onMoved: v => HyprSettings.set("decoration.blur.vibrancy", Math.round(v) / 100)
+        }
+
+        StepperRow {
+            label: Tr.tr("Blur brightness")
+            subtext: Tr.tr("Brightness of what shows through transparent surfaces (%)")
+            value: Math.round(HyprSettings.get("decoration.blur.brightness", 0.95) * 100)
+            from: 30
+            to: 150
+            stepSize: 5
+            onMoved: v => HyprSettings.set("decoration.blur.brightness", Math.round(v) / 100)
         }
 
         StepperRow {

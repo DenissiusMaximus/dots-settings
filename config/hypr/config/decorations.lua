@@ -13,6 +13,17 @@ local function powerSaver()
 end
 local light = S("powerSaver.lightEffects", true) and powerSaver()
 
+-- Window borders: a colour scheme may bring its own (borderActive / borderInactive in its .txt,
+-- e.g. the grey macos scheme); the other schemes keep the Cachy green ones.
+local okScheme, scheme = pcall(require, "scheme.current")
+if not okScheme or type(scheme) ~= "table" then scheme = {} end
+local function border(key, default)
+    local c = scheme[key]
+    return c and ("rgba(" .. c .. "ff)") or default
+end
+local activeBorder   = border("borderActive")
+local inactiveBorder = border("borderInactive", CACHYGRAY)
+
 hl.config({
     general = {
         gaps_in = S("general.gapsIn", 2),
@@ -22,23 +33,23 @@ hl.config({
         resize_on_border = S("general.resizeOnBorder", true),
         col = {
             active_border = {
-                colors = { CACHYLGREEN, CACHYDGREEN },
+                colors = { activeBorder or CACHYLGREEN, border("borderInactive", CACHYDGREEN) },
                 angle = 45,
             },
-            inactive_border = CACHYGRAY,
+            inactive_border = inactiveBorder,
         },
     },
     group = {
         col = {
-            border_active = CACHYLBLUE,
-            border_inactive = CACHYGRAY,
+            border_active = activeBorder or CACHYLBLUE,
+            border_inactive = inactiveBorder,
             border_locked_active = CACHYDBLUE,
             border_locked_inactive = CACHYGRAY,
         },
         groupbar = {
             col = {
-                active = CACHYLGREEN,
-                inactive = CACHYGRAY,
+                active = activeBorder or CACHYLGREEN,
+                inactive = inactiveBorder,
                 locked_active = CACHYDBLUE,
                 locked_inactive = CACHYGRAY,
             },
@@ -56,6 +67,10 @@ hl.config({
             size = S("decoration.blur.size", 5),
             passes = light and math.min(2, S("decoration.blur.passes", 4)) or S("decoration.blur.passes", 4),
             xray = light,
+            -- macOS-like "vibrancy": keep the colours behind the glass vivid instead of dull
+            vibrancy = S("decoration.blur.vibrancy", 0.5),
+            brightness = S("decoration.blur.brightness", 0.95),
+            contrast = 1.05,
             special = true,
         },
     },

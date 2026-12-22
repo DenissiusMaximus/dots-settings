@@ -28,7 +28,7 @@
   ],
   "general": {
     "gapsIn": 2,
-    "gapsOut": 4,
+    "gapsOut": 0,
     "borderSize": 1,
     "resizeOnBorder": true
   },
