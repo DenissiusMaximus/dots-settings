@@ -1,5 +1,5 @@
 {
     "theme": {
-        "postHook": "~/.config/hypr/scripts/glass-terminal.sh"
+        "postHook": "~/.config/hypr/scripts/glass-terminal.sh; ~/.config/hypr/scripts/spicetify-colours.sh"
     }
 }
