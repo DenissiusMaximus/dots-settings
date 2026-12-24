@@ -192,6 +192,8 @@ return {
   {
     "nvim-lualine/lualine.nvim",
     opts = function(_, opts)
+      -- transparent background (Ctrl+,): the middle of the status line has no background either
+      opts.options.theme = function() return require("theme").lualine() end
       table.insert(opts.sections.lualine_x, 1, {
         function() return require("review").status() end,
         cond = function() return package.loaded["review"] ~= nil and require("review").status() ~= "" end,

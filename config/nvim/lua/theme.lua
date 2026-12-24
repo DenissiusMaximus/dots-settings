@@ -106,6 +106,20 @@ function M.kitty_opacity(leaving)
     { detach = true })
 end
 
+-- lualine theme: "auto", and with a transparent background the same without backgrounds in the middle sections
+-- (lualine builds the groups of its components from the theme at any time, so they cannot be cleared afterwards)
+function M.lualine()
+  if not require("usersettings").get("transparent") then return "auto" end
+  package.loaded["lualine.themes.auto"] = nil
+  local t = vim.deepcopy(require("lualine.themes.auto"))
+  for _, mode in pairs(t) do
+    for _, sec in ipairs({ "b", "c", "x", "y" }) do
+      if mode[sec] then mode[sec].bg = "None" end
+    end
+  end
+  return t
+end
+
 -- after the setting changed: load the theme again (its ColorScheme event calls M.transparent)
 function M.apply_transparent()
   if vim.g.colors_name then pcall(vim.cmd.colorscheme, vim.g.colors_name) end
