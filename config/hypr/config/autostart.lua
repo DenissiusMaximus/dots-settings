@@ -11,6 +11,7 @@ local AUTOSTART = {
     { name = "Light effects in power saver mode", cmd = "~/.config/hypr/scripts/power-effects.sh" },
     { name = "Allow root apps on the screen", cmd = "xhost +SI:localuser:root" },
     { name = "Location permission agent (maps, browser geolocation)", cmd = "/usr/lib/geoclue-2.0/demos/agent" },
+    { name = "Precise location: rescan Wi-Fi while browser or maps are open", cmd = "~/.config/hypr/scripts/wifi-geo-scan.sh" },
 }
 
 -- Changes made in Nexus: settings.json "autostartOverrides", keyed by name:
