@@ -1,0 +1,696 @@
+diff --color -ruN a/modules/background/Background.qml b/modules/background/Background.qml
+--- a/modules/background/Background.qml	2026-10-27 21:11:49.000000000 +0200
++++ b/modules/background/Background.qml	2026-11-04 14:23:38.363102039 +0200
+@@ -64,7 +64,8 @@
+             active: Config.background.desktopClock.enabled
+ 
+             anchors.margins: Tokens.padding.extraLargeIncreased
+-            anchors.leftMargin: Tokens.padding.extraLargeIncreased + Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness)
++            anchors.leftMargin: Tokens.padding.extraLargeIncreased + (BarLayout.vertical ? Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness) : 0)
++            anchors.topMargin: Tokens.padding.extraLargeIncreased + (BarLayout.vertical ? 0 : Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness))
+ 
+             state: Config.background.desktopClock.position
+             states: [
+diff --color -ruN a/modules/background/Visualiser.qml b/modules/background/Visualiser.qml
+--- a/modules/background/Visualiser.qml	2026-10-27 21:11:49.000000000 +0200
++++ b/modules/background/Visualiser.qml	2026-11-04 14:23:38.363041555 +0200
+@@ -60,7 +60,8 @@
+ 
+                     anchors.fill: parent
+                     anchors.margins: Config.border.thickness
+-                    anchors.leftMargin: (ShellState.componentsFor(root.screen)?.bar?.exclusiveZone ?? 0) + Tokens.spacing.small * Config.background.visualiser.spacing
++                    anchors.leftMargin: (ShellState.componentsFor(root.screen)?.bar?.vertical === false ? Config.border.thickness : (ShellState.componentsFor(root.screen)?.bar?.exclusiveZone ?? 0)) + Tokens.spacing.small * Config.background.visualiser.spacing
++                    anchors.topMargin: ShellState.componentsFor(root.screen)?.bar?.vertical === false ? ShellState.componentsFor(root.screen).bar.exclusiveZone : Config.border.thickness
+ 
+                     values: Audio.cava.values
+                     primaryColor: Qt.alpha(Colours.palette.m3primary, 0.7)
+diff --color -ruN a/modules/bar/BarWrapper.qml b/modules/bar/BarWrapper.qml
+--- a/modules/bar/BarWrapper.qml	2026-10-27 21:11:49.000000000 +0200
++++ b/modules/bar/BarWrapper.qml	2026-11-04 14:31:11.183364547 +0200
+@@ -4,7 +4,9 @@
+ import Quickshell
+ import Caelestia.Config
+ import qs.components
++import qs.services
+ import qs.utils
++import qs.modules.bar.horizontal as Horizontal
+ import qs.modules.bar.popouts as BarPopouts
+ 
+ Item {
+@@ -17,35 +19,81 @@
+ 
+     readonly property bool disabled: Strings.testRegexList(Config.bar.excludedScreens, screen.name)
+ 
+-    readonly property int clampedWidth: Math.max(Config.border.minThickness, implicitWidth)
++    // Orientation actually in use. Lags behind BarLayout.vertical while the bar
++    // retracts from the old edge, then flips and grows out of the new one.
++    property bool vertical: true
++    property bool switching
++
++    // Current (animated) thickness of the bar along its short axis
++    property real thickness: fullscreen ? 0 : Config.border.thickness
++    readonly property int clampedSize: Math.max(Config.border.minThickness, thickness)
++    readonly property int clampedWidth: clampedSize // compat
+     readonly property int padding: Math.max(Tokens.padding.small, Config.border.thickness)
+     readonly property int contentWidth: Tokens.sizes.bar.innerWidth + padding * 2
+     readonly property int exclusiveZone: !disabled && (Config.bar.persistent || screenState.bar) ? contentWidth : Config.border.thickness
+-    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered)
++    readonly property bool shouldBeVisible: !switching && !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered)
+     property bool isHovered
+ 
+     function closeTray(): void {
+         (content.item as Bar)?.closeTray();
++        (content.item as Horizontal.HBar)?.closeTray();
+     }
+ 
+-    function checkPopout(y: real): void {
+-        (content.item as Bar)?.checkPopout(y);
++    function checkPopout(x: real, y: real): void {
++        if (vertical)
++            (content.item as Bar)?.checkPopout(y);
++        else
++            (content.item as Horizontal.HBar)?.checkPopout(x);
+     }
+ 
+-    function handleWheel(y: real, angleDelta: point): void {
+-        (content.item as Bar)?.handleWheel(y, angleDelta);
++    function handleWheel(x: real, y: real, angleDelta: point): void {
++        if (vertical)
++            (content.item as Bar)?.handleWheel(y, angleDelta);
++        else
++            (content.item as Horizontal.HBar)?.handleWheel(x, angleDelta);
+     }
+ 
++    function inBar(x: real, y: real): bool {
++        return vertical ? x < thickness : y < thickness;
++    }
++
++    Connections {
++        function onVerticalChanged(): void {
++            if (BarLayout.vertical === root.vertical)
++                return;
++            // Keep detached popouts (Nexus, where the switch usually comes from) open
++            if (!root.popouts.isDetached)
++                root.popouts.hasCurrent = false;
++            root.switching = true;
++            flipTimer.restart();
++        }
++
++        target: BarLayout
++    }
++
++    Timer {
++        id: flipTimer
++
++        interval: Tokens.anim.durations.expressiveDefaultSpatial
++        onTriggered: {
++            root.vertical = BarLayout.vertical;
++            root.switching = false;
++        }
++    }
++
++    Component.onCompleted: vertical = BarLayout.vertical
++
+     clip: true
+-    visible: width > Config.border.thickness
+-    implicitWidth: fullscreen ? 0 : Config.border.thickness
++    visible: thickness > Config.border.thickness
++    implicitWidth: vertical ? thickness : 0
++    implicitHeight: vertical ? 0 : thickness
+ 
+     states: State {
+         name: "visible"
+         when: root.shouldBeVisible
+ 
+         PropertyChanges {
+-            root.implicitWidth: root.contentWidth
++            root.thickness: root.contentWidth
+         }
+     }
+ 
+@@ -56,7 +104,7 @@
+ 
+             Anim {
+                 target: root
+-                property: "implicitWidth"
++                property: "thickness"
+             }
+         },
+         Transition {
+@@ -65,7 +113,7 @@
+ 
+             Anim {
+                 target: root
+-                property: "implicitWidth"
++                property: "thickness"
+                 type: Anim.Emphasized
+             }
+         }
+@@ -74,14 +122,32 @@
+     Loader {
+         id: content
+ 
+-        anchors.top: parent.top
++        // Stick to the inner edge so the bar slides out of the screen edge
+         anchors.bottom: parent.bottom
+         anchors.right: parent.right
++        width: root.vertical ? root.contentWidth : parent.width
++        height: root.vertical ? parent.height : root.contentWidth
++
++        active: root.shouldBeVisible || root.thickness > Config.border.thickness
++
++        sourceComponent: root.vertical ? verticalBar : horizontalBar
++    }
++
++    Component {
++        id: verticalBar
++
++        Bar {
++            screen: root.screen
++            screenState: root.screenState
++            popouts: root.popouts // qmllint disable incompatible-type
++            fullscreen: root.fullscreen
++        }
++    }
+ 
+-        active: root.shouldBeVisible
++    Component {
++        id: horizontalBar
+ 
+-        sourceComponent: Bar {
+-            width: root.contentWidth
++        Horizontal.HBar {
+             screen: root.screen
+             screenState: root.screenState
+             popouts: root.popouts // qmllint disable incompatible-type
+diff --color -ruN a/modules/bar/popouts/ClipWrapper.qml b/modules/bar/popouts/ClipWrapper.qml
+--- a/modules/bar/popouts/ClipWrapper.qml	2026-10-27 21:11:49.000000000 +0200
++++ b/modules/bar/popouts/ClipWrapper.qml	2026-11-04 14:31:11.183294426 +0200
+@@ -10,20 +10,60 @@
+ 
+     required property ShellScreen screen
+     required property real borderThickness
++    // false when the bar is at the top: popouts then hang down from it
++    property bool vertical: true
+ 
+     readonly property alias content: content
+-    property real offsetScale: x > 0 || content.hasCurrent ? 0 : 1
++    // Stays open while a detached popout (e.g. Nexus) slides back to the bar after closing.
++    // Upstream used `x > 0` for this, which breaks when the bar is at the top (or switches edge).
++    property bool returning
++    property real offsetScale: returning || content.isDetached || content.hasCurrent ? 0 : 1
++
++    onVerticalChanged: returning = false
++
++    Connections {
++        function onIsDetachedChanged(): void {
++            if (root.content.isDetached) {
++                root.returning = false;
++            } else {
++                root.returning = true;
++                returnTimer.restart();
++            }
++        }
++
++        target: root.content
++    }
++
++    Timer {
++        id: returnTimer
++
++        interval: root.content.animLength
++        onTriggered: root.returning = false
++    }
+ 
+     visible: width > 0 && height > 0
+     clip: true
+ 
+-    implicitWidth: content.implicitWidth * (1 - offsetScale)
+-    implicitHeight: content.implicitHeight
++    implicitWidth: vertical ? content.implicitWidth * (1 - offsetScale) : content.implicitWidth
++    implicitHeight: vertical ? content.implicitHeight : content.implicitHeight * (1 - offsetScale)
+ 
+-    x: content.isDetached ? (parent.width - content.nonAnimWidth) / 2 : 0
++    x: {
++        if (content.isDetached)
++            return (parent.width - content.nonAnimWidth) / 2;
++        if (vertical)
++            return 0;
++
++        const off = content.currentCenter - borderThickness - content.nonAnimWidth / 2;
++        const diff = parent.width - Math.floor(off + content.nonAnimWidth);
++        if (diff < 0)
++            return off + diff;
++        return Math.max(off, 0);
++    }
+     y: {
+         if (content.isDetached)
+             return (parent.height - content.nonAnimHeight) / 2;
++        if (!vertical)
++            return 0;
+ 
+         const off = content.currentCenter - borderThickness - content.nonAnimHeight / 2;
+         const diff = parent.height - Math.floor(off + content.nonAnimHeight);
+@@ -37,6 +77,8 @@
+     }
+ 
+     Behavior on x {
++        enabled: root.vertical || root.offsetScale < 1
++
+         Anim {
+             duration: content.animLength
+             easing: content.animCurve
+@@ -44,7 +86,7 @@
+     }
+ 
+     Behavior on y {
+-        enabled: root.offsetScale < 1
++        enabled: !root.vertical || root.offsetScale < 1
+ 
+         Anim {
+             duration: content.animLength
+@@ -57,9 +99,13 @@
+ 
+         screen: root.screen
+         offsetScale: root.offsetScale
++        vertical: root.vertical
+ 
+-        anchors.verticalCenter: parent.verticalCenter
+-        anchors.left: parent.left
++        anchors.verticalCenter: root.vertical ? parent.verticalCenter : undefined
++        anchors.left: root.vertical ? parent.left : undefined
+         anchors.leftMargin: (-implicitWidth - 5) * root.offsetScale
++        anchors.horizontalCenter: root.vertical ? undefined : parent.horizontalCenter
++        anchors.top: root.vertical ? undefined : parent.top
++        anchors.topMargin: (-implicitHeight - 5) * root.offsetScale
+     }
+ }
+diff --color -ruN a/modules/bar/popouts/Wrapper.qml b/modules/bar/popouts/Wrapper.qml
+--- a/modules/bar/popouts/Wrapper.qml	2026-10-27 21:11:49.000000000 +0200
++++ b/modules/bar/popouts/Wrapper.qml	2026-11-04 14:22:56.566396760 +0200
+@@ -15,6 +15,7 @@
+ 
+     required property ShellScreen screen
+     required property real offsetScale
++    property bool vertical: true
+ 
+     readonly property alias content: content
+     readonly property alias winfo: winfo
+@@ -151,6 +152,8 @@
+     }
+ 
+     Behavior on implicitWidth {
++        enabled: root.vertical || root.offsetScale < 1
++
+         Anim {
+             duration: root.animLength
+             easing: root.animCurve
+@@ -158,7 +161,7 @@
+     }
+ 
+     Behavior on implicitHeight {
+-        enabled: root.offsetScale < 1
++        enabled: !root.vertical || root.offsetScale < 1
+ 
+         Anim {
+             duration: root.animLength
+diff --color -ruN a/modules/drawers/ContentWindow.qml b/modules/drawers/ContentWindow.qml
+--- a/modules/drawers/ContentWindow.qml	2026-11-03 23:16:47.404878025 +0200
++++ b/modules/drawers/ContentWindow.qml	2026-11-04 14:24:08.428902701 +0200
+@@ -88,14 +88,14 @@
+     Region {
+         id: emptyRegion
+ 
+-        x: panels.notifications.x + bar.implicitWidth
+-        y: panels.notifications.y + root.borderThickness
++        x: panels.notifications.x + panels.x
++        y: panels.notifications.y + panels.y
+         width: panels.notifications.width
+         height: panels.notifications.height
+ 
+         Region {
+             x: root.width - width
+-            y: panels.osdWrapper.y + root.borderThickness
++            y: panels.osdWrapper.y + panels.y
+             width: panels.osdWrapper.width * (1 - panels.osd.offsetScale) + root.borderThickness
+             height: panels.osd.height
+         }
+@@ -170,9 +170,9 @@
+             anchors.margins: -50 // Make border thicker to smooth out bulge from closed drawers
+             group: blobGroup
+             radius: root.borderRounding
+-            borderLeft: bar.implicitWidth - anchors.margins - root.sdfBorderOffset
++            borderLeft: (bar.vertical ? bar.thickness : root.borderThickness) - anchors.margins - root.sdfBorderOffset
+             borderRight: root.borderThickness - anchors.margins - root.sdfBorderOffset
+-            borderTop: root.borderThickness - anchors.margins - root.sdfBorderOffset
++            borderTop: (bar.vertical ? root.borderThickness : bar.thickness) - anchors.margins - root.sdfBorderOffset
+             borderBottom: root.borderThickness - anchors.margins - root.sdfBorderOffset
+         }
+ 
+@@ -195,7 +195,7 @@
+ 
+             panel: panels.sessionWrapper
+             deformAmount: 0.2
+-            x: panels.sessionWrapper.x + panels.session.x + bar.implicitWidth
++            x: panels.sessionWrapper.x + panels.session.x + panels.x
+             implicitWidth: panels.session.width
+         }
+ 
+@@ -214,7 +214,7 @@
+ 
+             panel: panels.osdWrapper
+             deformAmount: 0.25
+-            x: panels.osdWrapper.x + panels.osd.x + bar.implicitWidth
++            x: panels.osdWrapper.x + panels.osd.x + panels.x
+             implicitWidth: panels.osd.width
+         }
+ 
+@@ -237,12 +237,15 @@
+             id: popoutBg
+ 
+             // Extra width to prevent vertical movement deformation partially detaching panel from bar
++            // (extra height when the bar is at the top and popouts move horizontally)
+             property real extraWidth: panels.popouts.isDetached ? 0 : 0.2
+ 
+             panel: panels.popoutsWrapper
+             deformAmount: panels.popouts.isDetached ? 0.05 : panels.popouts.hasCurrent ? 0.15 : 0.1
+-            x: panels.popoutsWrapper.x + panels.popouts.x + bar.implicitWidth - panels.popouts.width * extraWidth
+-            implicitWidth: panels.popouts.width * (1 + extraWidth)
++            x: panels.popoutsWrapper.x + panels.popouts.x + panels.x - (bar.vertical ? panels.popouts.width * extraWidth : 0)
++            y: panels.popoutsWrapper.y + panels.popouts.y + panels.y - (bar.vertical ? 0 : panels.popouts.height * extraWidth)
++            implicitWidth: panels.popouts.width * (bar.vertical ? 1 + extraWidth : 1)
++            implicitHeight: panels.popouts.height * (bar.vertical ? 1 : 1 + extraWidth)
+ 
+             Behavior on extraWidth {
+                 Anim {}
+@@ -302,7 +305,9 @@
+             id: bar
+ 
+             anchors.top: parent.top
+-            anchors.bottom: parent.bottom
++            anchors.left: parent.left
++            width: vertical ? implicitWidth : parent.width
++            height: vertical ? parent.height : implicitHeight
+ 
+             screen: root.screen
+             screenState: root.screenState
+@@ -341,8 +346,8 @@
+         property real deformAmount: 0.15
+ 
+         group: blobGroup
+-        x: panel.x + bar.implicitWidth
+-        y: panel.y + root.borderThickness
++        x: panel.x + panels.x
++        y: panel.y + panels.y
+         implicitWidth: panel.width
+         implicitHeight: panel.height
+         radius: Tokens.rounding.extraLarge
+diff --color -ruN a/modules/drawers/Exclusions.qml b/modules/drawers/Exclusions.qml
+--- a/modules/drawers/Exclusions.qml	2026-10-27 21:11:49.000000000 +0200
++++ b/modules/drawers/Exclusions.qml	2026-11-04 14:22:56.566179063 +0200
+@@ -14,11 +14,12 @@
+ 
+     ExclusionZone {
+         anchors.left: true
+-        exclusiveZone: root.bar.exclusiveZone
++        exclusiveZone: root.bar.vertical ? root.bar.exclusiveZone : contentItem.Config.border.thickness
+     }
+ 
+     ExclusionZone {
+         anchors.top: true
++        exclusiveZone: root.bar.vertical ? contentItem.Config.border.thickness : root.bar.exclusiveZone
+     }
+ 
+     ExclusionZone {
+diff --color -ruN a/modules/drawers/Interactions.qml b/modules/drawers/Interactions.qml
+--- a/modules/drawers/Interactions.qml	2026-11-03 23:16:47.405562817 +0200
++++ b/modules/drawers/Interactions.qml	2026-11-04 14:27:03.392469781 +0200
+@@ -25,26 +25,33 @@
+     property bool utilitiesShortcutActive
+ 
+     function withinPanelHeight(panel: Item, x: real, y: real): bool {
+-        const panelY = root.borderThickness + panel.y;
++        const panelY = panels.y + panel.y;
+         return y >= panelY - Config.border.rounding && y <= panelY + panel.height + Config.border.rounding;
+     }
+ 
+     function withinPanelWidth(panel: Item, x: real, y: real): bool {
+-        const panelX = bar.implicitWidth + panel.x;
++        const panelX = panels.x + panel.x;
+         return x >= panelX - Config.border.rounding && x <= panelX + panel.width + Config.border.rounding;
+     }
+ 
+     function inLeftPanel(panel: Item, x: real, y: real): bool {
+-        return x < bar.implicitWidth + panel.x + panel.width && withinPanelHeight(panel, x, y);
++        return x < panels.x + panel.x + panel.width && withinPanelHeight(panel, x, y);
++    }
++
++    // Popouts hang off the bar: to its right when vertical, below it when at the top
++    function inPopoutPanel(panel: Item, x: real, y: real): bool {
++        if (bar.vertical)
++            return inLeftPanel(panel, x, y);
++        return y < panels.y + panel.y + panel.height && withinPanelWidth(panel, x, y);
+     }
+ 
+     function inRightPanel(panel: Item, x: real, y: real): bool {
+-        return x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panel.x) && withinPanelHeight(panel, x, y);
++        return x > Math.min(width - Config.border.minThickness, panels.x + panel.x) && withinPanelHeight(panel, x, y);
+     }
+ 
+     function inTopPanel(panel: Item, x: real, y: real): bool {
+         const panelHeight = panel.height * (1 - (panel.offsetScale ?? 0)); // qmllint disable missing-property
+-        return y < Math.max(Config.border.minThickness, Config.border.thickness + panelHeight) && withinPanelWidth(panel, x, y);
++        return y < Math.max(Config.border.minThickness, panels.y + panelHeight) && withinPanelWidth(panel, x, y);
+     }
+ 
+     function inBottomPanel(panel: Item, x: real, y: real, isCorner = false): bool {
+@@ -55,8 +62,8 @@
+     function onWheel(event: WheelEvent): void {
+         if (fullscreen)
+             return;
+-        if (event.x < bar.implicitWidth) {
+-            bar.handleWheel(event.y, event.angleDelta);
++        if (bar.inBar(event.x, event.y)) {
++            bar.handleWheel(event.x, event.y, event.angleDelta);
+         }
+     }
+ 
+@@ -107,17 +114,25 @@
+         }
+ 
+         // Show bar in non-exclusive mode on hover
+-        if (!screenState.bar && Config.bar.showOnHover && x < bar.clampedWidth)
++        const barPos = bar.vertical ? x : y;
++        const barDrag = bar.vertical ? dragX : dragY;
++        if (!screenState.bar && Config.bar.showOnHover && barPos < bar.clampedSize)
+             bar.isHovered = true;
+ 
+         // Show/hide bar on drag
+-        if (pressed && dragStart.x < bar.clampedWidth) {
+-            if (dragX > Config.bar.dragThreshold)
++        if (pressed && (bar.vertical ? dragStart.x : dragStart.y) < bar.clampedSize) {
++            if (barDrag > Config.bar.dragThreshold)
+                 screenState.bar = true;
+-            else if (dragX < -Config.bar.dragThreshold)
++            else if (barDrag < -Config.bar.dragThreshold)
+                 screenState.bar = false;
+         }
+ 
++        // Top bar: popouts of bar entries win over the dashboard hover zone behind them
++        const overBar = bar.inBar(x, y);
++        if (!bar.vertical && overBar)
++            bar.checkPopout(x, y);
++        const barPopoutShown = !bar.vertical && overBar && popouts.hasCurrent;
++
+         if (panels.sidebar.offsetScale === 1) {
+             // Show osd on hover
+             const showOsd = inRightPanel(panels.osdWrapper, x, y);
+@@ -132,12 +147,12 @@
+                 root.panels.osd.hovered = true;
+             }
+ 
+-            const showSidebar = pressed && dragStart.x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x);
++            const showSidebar = pressed && dragStart.x > Math.min(width - Config.border.minThickness, panels.x + panels.sidebar.x);
+ 
+             // Show sidebar on hover (top-right corner, bounded by notification panel height)
+             if (Config.sidebar.showOnHover) {
+-                const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + borderThickness);
+-                const showSidebarHover = x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x) && y <= sidebarTriggerY;
++                const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + panels.y);
++                const showSidebarHover = x > Math.min(width - Config.border.minThickness, panels.x + panels.sidebar.x) && y <= sidebarTriggerY;
+                 if (showSidebarHover && !screenState.sidebar)
+                     screenState.sidebar = true;
+             }
+@@ -181,8 +196,8 @@
+ 
+             // Show/hide sidebar on hover
+             if (Config.sidebar.showOnHover && !pressed) {
+-                const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + borderThickness);
+-                const showSidebarHover = x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x) && y <= sidebarTriggerY;
++                const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + panels.y);
++                const showSidebarHover = x > Math.min(width - Config.border.minThickness, panels.x + panels.sidebar.x) && y <= sidebarTriggerY;
+                 if (showSidebarHover && !screenState.sidebar) {
+                     screenState.sidebar = true;
+                 } else {
+@@ -209,7 +224,7 @@
+         }
+ 
+         // Show dashboard on hover
+-        const showDashboard = Config.dashboard.showOnHover && inTopPanel(panels.dashboard, x, y);
++        const showDashboard = Config.dashboard.showOnHover && !barPopoutShown && inTopPanel(panels.dashboard, x, y);
+ 
+         // Always update visibility based on hover if not in shortcut mode
+         if (!dashboardShortcutActive) {
+@@ -239,9 +254,10 @@
+         }
+ 
+         // Show popouts on hover
+-        if (x < bar.implicitWidth) {
+-            bar.checkPopout(y);
+-        } else if ((!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) && !inLeftPanel(panels.popoutsWrapper, x, y)) {
++        if (overBar) {
++            if (bar.vertical)
++                bar.checkPopout(x, y);
++        } else if ((!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) && !inPopoutPanel(panels.popoutsWrapper, x, y)) {
+             popouts.hasCurrent = false;
+             bar.closeTray();
+         }
+diff --color -ruN a/modules/drawers/Panels.qml b/modules/drawers/Panels.qml
+--- a/modules/drawers/Panels.qml	2026-10-27 21:11:49.000000000 +0200
++++ b/modules/drawers/Panels.qml	2026-11-04 14:22:56.566111875 +0200
+@@ -36,7 +36,8 @@
+ 
+     anchors.fill: parent
+     anchors.margins: borderThickness
+-    anchors.leftMargin: bar.implicitWidth
++    anchors.leftMargin: bar.vertical ? bar.thickness : borderThickness
++    anchors.topMargin: bar.vertical ? borderThickness : bar.thickness
+ 
+     Item {
+         id: osdWrapper
+@@ -121,6 +122,7 @@
+ 
+         screen: root.screen
+         borderThickness: root.borderThickness
++        vertical: root.bar.vertical
+     }
+ 
+     Utilities.Wrapper {
+diff --color -ruN a/modules/drawers/Regions.qml b/modules/drawers/Regions.qml
+--- a/modules/drawers/Regions.qml	2026-10-27 21:11:49.000000000 +0200
++++ b/modules/drawers/Regions.qml	2026-11-04 14:22:56.566260289 +0200
+@@ -15,16 +15,19 @@
+     readonly property real borderThickness: win.contentItem.Config.border.thickness
+     readonly property real clampedThickness: win.contentItem.Config.border.clampedThickness
+ 
+-    x: bar.clampedWidth + win.dragMaskPadding
+-    y: clampedThickness + win.dragMaskPadding
+-    width: win.width - bar.clampedWidth - clampedThickness - win.dragMaskPadding * 2
+-    height: win.height - clampedThickness * 2 - win.dragMaskPadding * 2
++    readonly property real leftInset: bar.vertical ? bar.clampedSize : clampedThickness
++    readonly property real topInset: bar.vertical ? clampedThickness : bar.clampedSize
++
++    x: leftInset + win.dragMaskPadding
++    y: topInset + win.dragMaskPadding
++    width: win.width - leftInset - clampedThickness - win.dragMaskPadding * 2
++    height: win.height - topInset - clampedThickness - win.dragMaskPadding * 2
+     intersection: Intersection.Xor
+ 
+     R {
+         panel: root.panels.dashboard
+         y: 0
+-        height: panel.height * (1 - root.panels.dashboard.offsetScale) + root.borderThickness
++        height: panel.height * (1 - root.panels.dashboard.offsetScale) + root.panels.y
+     }
+ 
+     R {
+@@ -58,7 +61,7 @@
+     R {
+         panel: root.panels.notifications
+         y: 0
+-        height: panel.height + root.borderThickness
++        height: panel.height + root.panels.y
+     }
+ 
+     R {
+@@ -69,14 +72,15 @@
+ 
+     R {
+         panel: root.panels.popoutsWrapper
+-        width: panel.width * (1 - root.panels.popoutsWrapper.offsetScale)
++        width: root.bar.vertical ? panel.width * (1 - root.panels.popoutsWrapper.offsetScale) : panel.width
++        height: root.bar.vertical ? panel.height : panel.height * (1 - root.panels.popoutsWrapper.offsetScale)
+     }
+ 
+     component R: Region {
+         required property Item panel
+ 
+-        x: panel.x + root.bar.implicitWidth
+-        y: panel.y + root.borderThickness
++        x: panel.x + root.panels.x
++        y: panel.y + root.panels.y
+         width: panel.width
+         height: panel.height
+         intersection: Intersection.Subtract
+diff --color -ruN a/modules/launcher/WallpaperList.qml b/modules/launcher/WallpaperList.qml
+--- a/modules/launcher/WallpaperList.qml	2026-10-27 21:11:49.000000000 +0200
++++ b/modules/launcher/WallpaperList.qml	2026-11-04 14:23:38.362203298 +0200
+@@ -25,7 +25,7 @@
+         // Screen width - 4x outer rounding - 2x max side thickness (cause centered)
+         const barMargins = Math.max(Config.border.thickness, panels.bar.implicitWidth);
+         let outerMargins = 0;
+-        if (panels.popouts.hasCurrent && panels.popouts.currentCenter + panels.popouts.nonAnimHeight / 2 > screen.height - content.implicitHeight - Config.border.thickness * 2)
++        if (panels.bar.vertical && panels.popouts.hasCurrent && panels.popouts.currentCenter + panels.popouts.nonAnimHeight / 2 > screen.height - content.implicitHeight - Config.border.thickness * 2)
+             outerMargins = panels.popouts.nonAnimWidth;
+         if ((screenState.utilities || screenState.sidebar) && panels.utilities.implicitWidth > outerMargins)
+             outerMargins = panels.utilities.implicitWidth;
+diff --color -ruN a/modules/nexus/pages/panels/TaskbarPanel.qml b/modules/nexus/pages/panels/TaskbarPanel.qml
+--- a/modules/nexus/pages/panels/TaskbarPanel.qml	2026-10-27 21:11:49.000000000 +0200
++++ b/modules/nexus/pages/panels/TaskbarPanel.qml	2026-11-04 14:27:14.161463387 +0200
+@@ -3,6 +3,8 @@
+ import QtQuick.Layouts
+ import Caelestia.Config
+ import Caelestia.I18n
++import qs.components.controls
++import qs.services
+ import qs.modules.nexus.common
+ 
+ PageBase {
+@@ -11,6 +13,19 @@
+     title: Tr.tr("Taskbar")
+     isSubPage: true
+ 
++    readonly property list<MenuItem> positionItems: [
++        MenuItem {
++            text: Tr.tr("Left")
++            icon: "border_left"
++            value: "left"
++        },
++        MenuItem {
++            text: Tr.tr("Top")
++            icon: "border_top"
++            value: "top"
++        }
++    ]
++
+     ColumnLayout {
+         anchors.horizontalCenter: parent.horizontalCenter
+         anchors.top: parent.top
+@@ -23,8 +38,16 @@
+             text: Tr.tr("Behaviour")
+         }
+ 
+-        ToggleRow {
++        SelectRow {
+             first: true
++            label: Tr.tr("Position")
++            subtext: Tr.tr("Screen edge the bar sits on")
++            menuItems: root.positionItems
++            active: root.positionItems.find(i => i.value === BarLayout.position) ?? root.positionItems[0]
++            onSelected: item => BarLayout.position = item.value
++        }
++
++        ToggleRow {
+             text: Tr.tr("Persistent")
+             subtext: Tr.tr("Keep the bar visible at all times")
+             checked: Config.bar.persistent
