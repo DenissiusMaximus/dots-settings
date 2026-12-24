@@ -10,5 +10,7 @@
   "inlay_hints": false,
   "line_text": true,
   "markdown_lint": false,
-  "spell": false
+  "spell": false,
+  "transparent": true,
+  "wrap": true
 }

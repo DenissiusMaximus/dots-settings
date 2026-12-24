@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-CONFIGS=(hypr caelestia fish kitty alacritty fuzzel gtk-3.0 gtk-4.0 qt5ct qt6ct qtengine
+CONFIGS=(hypr caelestia agents fish kitty alacritty fuzzel gtk-3.0 gtk-4.0 qt5ct qt6ct qtengine
          btop cava micro nvim uwsm xsettingsd noctalia Thunar shelly swash zed spicetify
          quickshell/overview quickshell/nexus-lite wireplumber systemd/user kdeglobals mimeapps.list user-dirs.dirs user-dirs.locale
          mozilla/firefox/k4pag615.default-release/user.js)

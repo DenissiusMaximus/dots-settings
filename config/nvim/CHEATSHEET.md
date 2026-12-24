@@ -122,6 +122,7 @@ Forgot a key → press **Space** and wait: a menu with all commands appears.
 
 ## Theme
 - **Space u t**, `:Theme` or in settings — choose a theme (System, Monokai Pro, Catppuccin, Tokyo Night…)
+- Settings (**Ctrl+,**) → "Transparent background" — no editor background, the terminal shows through
 - "System" uses the desktop colours and follows them; the choice is remembered
 
 ## If something goes wrong

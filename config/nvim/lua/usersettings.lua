@@ -15,6 +15,7 @@ M.defaults = {
   spell = false,             -- spell check in text / markdown / commit messages
   markdown_lint = false,     -- markdownlint style warnings in .md files
   font_delta = 0,            -- editor font size change in pt (Ctrl+= / Ctrl+- / Ctrl+0)
+  transparent = false,       -- no editor background: the terminal's one (with its opacity) shows through
   wrap = true,               -- soft wrap: long lines continue below (on screen only, like VS Code "word wrap")
 }
 
@@ -78,6 +79,7 @@ function M.apply(k)
     vim.o.wrap = M.get("wrap")
     for _, w in ipairs(vim.api.nvim_list_wins()) do M.wrap_win(w) end
   end
+  if k == "transparent" then require("theme").apply_transparent() end
   if not k or k == "inlay_hints" then pcall(vim.lsp.inlay_hint.enable, M.get("inlay_hints")) end
   if not k or k == "spell" then
     for _, w in ipairs(vim.api.nvim_list_wins()) do
@@ -131,6 +133,7 @@ local items = {
     end,
     label = "Editor font size…", value = function() local d = M.get("font_delta") or 0; return (d >= 0 and "+" or "") .. d .. " pt" end },
   { action = function() require("theme").pick() end, label = "Theme…" },
+  { key = "transparent", label = "Transparent background (like the terminal)" },
   -- + review marks settings per level, from lua/review (menu_items)
 }
 

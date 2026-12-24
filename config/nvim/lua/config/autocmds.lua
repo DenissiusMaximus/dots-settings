@@ -61,7 +61,10 @@ vim.api.nvim_create_autocmd("BufEnter", {
 -- Explorer and diff file lists: hide the cursor, the whole line is highlighted instead
 do
   local function set_hl()
-    vim.api.nvim_set_hl(0, "HiddenCursor", { blend = 100, nocombine = true, fg = "bg", bg = "bg" })
+    -- "bg" is not a valid colour when Normal has no background (transparent theme)
+    if not pcall(vim.api.nvim_set_hl, 0, "HiddenCursor", { blend = 100, nocombine = true, fg = "bg", bg = "bg" }) then
+      vim.api.nvim_set_hl(0, "HiddenCursor", { blend = 100, nocombine = true })
+    end
   end
   set_hl()
   vim.api.nvim_create_autocmd("ColorScheme", { callback = set_hl })

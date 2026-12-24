@@ -43,6 +43,36 @@ function M.system_palette()
   }, data.mode
 end
 
+-- Transparent background (setting "transparent"): the editor has no background of its own, so the terminal's
+-- background (with its opacity and blur) shows through, like in a plain terminal. Works with any theme.
+-- Floating windows and menus keep the theme's background, they would be unreadable over the text.
+local clear_bg = {
+  "Normal", "NormalNC", "NormalSB", "SignColumn", "SignColumnSB", "FoldColumn", "LineNr", "CursorLineNr",
+  "EndOfBuffer", "MsgArea", "WinSeparator", "VertSplit", "WinBar", "WinBarNC", "TabLineFill",
+  "StatusLine", "StatusLineNC",
+  "NeoTreeNormal", "NeoTreeNormalNC", "NeoTreeEndOfBuffer", "NeoTreeWinSeparator", "NeoTreeVertSplit",
+  "NeoTreeTabInactive", "NeoTreeTabSeparatorInactive", "NeoTreeTabSeparatorActive",
+  "DiffviewNormal", "DiffviewEndOfBuffer", "DiffviewWinSeparator", "DiffviewVertSplit",
+  "BufferLineFill", "BufferLineBackground", "BufferLineSeparator", "BufferLineOffsetSeparator",
+  "TreesitterContext", "TreesitterContextLineNumber",
+}
+function M.transparent()
+  if not require("usersettings").get("transparent") then return end
+  for _, name in ipairs(clear_bg) do
+    local ok, hl = pcall(vim.api.nvim_get_hl, 0, { name = name, link = false })
+    if ok and hl and (hl.bg or hl.ctermbg) then
+      hl.bg, hl.ctermbg = nil, nil
+      vim.api.nvim_set_hl(0, name, hl)
+    end
+  end
+end
+
+-- after the setting changed: on = clear the backgrounds, off = load the theme again
+function M.apply_transparent()
+  if require("usersettings").get("transparent") then return M.transparent() end
+  if vim.g.colors_name then pcall(vim.cmd.colorscheme, vim.g.colors_name) end
+end
+
 function M.pick()
   local items = vim.list_extend(vim.deepcopy(M.list), { { "All themes… (with preview)", "__all" } })
   vim.ui.select(items, {
@@ -60,6 +90,9 @@ function M.setup()
   vim.api.nvim_create_autocmd("ColorScheme", {
     callback = function(ev)
       if ev.match and ev.match ~= "" then vim.fn.writefile({ ev.match }, state) end
+      M.transparent()
+      -- once more after plugins that set their groups later (bufferline, neo-tree)
+      vim.schedule(M.transparent)
     end,
   })
   -- the system theme follows desktop colour changes live
