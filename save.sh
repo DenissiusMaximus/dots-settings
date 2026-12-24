@@ -8,7 +8,7 @@ CONFIGS=(hypr caelestia agents fish kitty alacritty fuzzel gtk-3.0 gtk-4.0 qt5ct
          quickshell/overview quickshell/nexus-lite wireplumber systemd/user kdeglobals mimeapps.list user-dirs.dirs user-dirs.locale
          mozilla/firefox/k4pag615.default-release/user.js)
 HOME_FILES=(.zshrc .bashrc .bash_profile .gitconfig .icons .local/bin/app-keyboard-layout.sh)
-ETC_FILES=(greetd caelestia-patches pacman.d/hooks/caelestia-patches.hook)
+ETC_FILES=(greetd caelestia-patches pacman.d/hooks/caelestia-patches.hook systemd/system/greetd-vt2.service)
 
 rm -rf config home etc
 mkdir -p config home etc packages

@@ -1,0 +1,47 @@
+--- a/modules/lock/Center.qml	2026-11-18 20:46:00.129314086 +0200
++++ b/modules/lock/Center.qml	2026-11-18 20:46:00.163057038 +0200
+@@ -1,6 +1,7 @@
+ import "center"
+ import QtQuick
+ import QtQuick.Layouts
++import Quickshell
+ import Caelestia.Config
+ import qs.components
+ import qs.services
+@@ -50,4 +51,36 @@
+         Layout.fillWidth: true
+         pam: root.lock.pam
+     }
++
++    // Switch user: jumps to the other login VT (see /etc/greetd/switch-user.sh)
++    StyledRect {
++        Layout.alignment: Qt.AlignHCenter
++
++        implicitWidth: switchUserRow.implicitWidth + Tokens.padding.large * 2
++        implicitHeight: switchUserRow.implicitHeight + Tokens.padding.small * 2
++        radius: Tokens.rounding.full
++        color: Colours.tPalette.m3surfaceContainerHigh
++
++        StateLayer {
++            radius: Tokens.rounding.full
++            onClicked: Quickshell.execDetached(["/etc/greetd/switch-user.sh"])
++        }
++
++        RowLayout {
++            id: switchUserRow
++
++            anchors.centerIn: parent
++            spacing: Tokens.spacing.small
++
++            MaterialIcon {
++                text: "switch_account"
++                color: Colours.palette.m3onSurfaceVariant
++            }
++
++            StyledText {
++                text: "Switch user"
++                color: Colours.palette.m3onSurfaceVariant
++            }
++        }
++    }
+ }

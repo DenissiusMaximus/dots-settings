@@ -108,6 +108,18 @@ echo "==> Патчі caelestia (далі pacman-хук застосовує їх
 [ -x /etc/caelestia-patches/apply.sh ] && sudo /etc/caelestia-patches/apply.sh || true
 [ -x "$HOME/.config/quickshell/nexus-lite/build.sh" ] && "$HOME/.config/quickshell/nexus-lite/build.sh" || true
 
+echo "==> Перемикання користувача (другий екран входу на VT2)"
+if [ -f /etc/systemd/system/greetd-vt2.service ]; then
+    sudo systemctl mask getty@tty2.service autovt@tty2.service 2>/dev/null || true
+    sudo systemctl daemon-reload
+    sudo systemctl enable greetd-vt2.service 2>/dev/null || true
+    # грітер: уже відкриту сесію користувача показуємо замість запуску другої
+    auth=/etc/xdg/quickshell/caelestia-greeter/services/AuthService.qml
+    if [ -f "$auth" ] && ! grep -q session-or-switch "$auth"; then
+        sudo sed -i 's|Greetd.launch(root.launchCommand, \[\], true);|Greetd.launch(["/etc/greetd/session-or-switch.sh"].concat(root.launchCommand), [], true);|' "$auth"
+    fi
+fi
+
 echo "==> Сервіси"
 while read -r s; do [ -n "$s" ] && sudo systemctl enable "$s" 2>/dev/null || true; done < packages/services.txt
 while read -r s; do [ -n "$s" ] && systemctl --user enable "$s" 2>/dev/null || true; done < packages/user-services.txt

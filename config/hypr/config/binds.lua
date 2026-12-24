@@ -66,6 +66,7 @@ local DESC = {
     ["SUPER + Space"]                         = "App launcher",
     ["SUPER + period"]                        = "Emoji picker",
     ["SUPER + L"]                             = "Lock screen",
+    ["SUPER + SHIFT + L"]                     = "Switch user (lock and go to the other login screen)",
     ["SUPER + ALT + C"]                       = "Session menu (power off, reboot...)",
     ["XF86AudioRaiseVolume"]                  = "Volume up",
     ["XF86AudioLowerVolume"]                  = "Volume down",
@@ -260,6 +261,7 @@ bind(mainMod .. " + X",          hl.dsp.exec_cmd(SH(shellCall .. "drawers toggle
 bind(mainMod .. " + Space", hl.dsp.exec_cmd(SH(shellCall .. "drawers toggle launcher", nMsg .. "panel-toggle launcher")))
 bind(mainMod .. " + period",     hl.dsp.exec_cmd(SH("caelestia emoji -p", nMsg .. "panel-toggle launcher /emo")))
 bind(mainMod .. " + L", hl.dsp.exec_cmd(SH(shellCall .. "lock lock", nMsg .. "session lock")))
+bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("/etc/greetd/switch-user.sh lock"))
 bind(mainMod .. " + ALT + C",    hl.dsp.exec_cmd(SH(shellCall .. "drawers toggle session", nMsg .. "panel-toggle session")))
 
 ---------------------------

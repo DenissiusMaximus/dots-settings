@@ -1,0 +1,17 @@
+[Unit]
+Description=Greeter daemon on VT2 (user switching)
+After=systemd-user-sessions.service plymouth-quit-wait.service greetd.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=greetd --config /etc/greetd/config-vt2.toml
+IgnoreSIGPIPE=no
+SendSIGHUP=yes
+TimeoutStopSec=30s
+KeyringMode=shared
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=graphical.target
