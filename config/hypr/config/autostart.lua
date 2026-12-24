@@ -10,6 +10,7 @@ local AUTOSTART = {
     { name = "Clipboard history", cmd = "wl-paste --watch cliphist store" },
     { name = "Light effects in power saver mode", cmd = "~/.config/hypr/scripts/power-effects.sh" },
     { name = "Allow root apps on the screen", cmd = "xhost +SI:localuser:root" },
+    { name = "Location permission agent (maps, browser geolocation)", cmd = "/usr/lib/geoclue-2.0/demos/agent" },
 }
 
 -- Changes made in Nexus: settings.json "autostartOverrides", keyed by name:
