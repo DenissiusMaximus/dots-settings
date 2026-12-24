@@ -4,6 +4,7 @@
   "commit_lang": "en",
   "completion_auto": true,
   "copilot": true,
+  "dim": "light",
   "explorer_on_start": true,
   "font_delta": 0,
   "hints": "off",

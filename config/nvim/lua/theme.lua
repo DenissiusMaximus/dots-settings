@@ -81,11 +81,32 @@ function M.transparent()
       vim.api.nvim_set_hl(0, name, { fg = dim })
     end
   end
+  -- darker than the terminal (setting "dim"): Normal gets one of these fixed colours, and kitty draws exactly these
+  -- colours half-transparent (transparent_background_colors in kitty.conf, same list there)
+  local level = M.dim[require("usersettings").get("dim")]
+  if level then
+    local hl = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
+    hl.bg = level[vim.o.background == "light" and 2 or 1]
+    vim.api.nvim_set_hl(0, "Normal", hl)
+  end
+  -- lualine's arrows between sections are coloured with the section background, black when there is none
+  local arrow = level and level[vim.o.background == "light" and 2 or 1] or dim
+  for _, name in ipairs(vim.fn.getcompletion("lualine_transitional_", "highlight")) do
+    local hl = vim.api.nvim_get_hl(0, { name = name, link = false })
+    if hl.fg == 0 then
+      hl.fg = arrow
+      vim.api.nvim_set_hl(0, name, hl)
+    end
+  end
 end
+M.dim = {
+  light = { "#0b0b0c", "#f4f4f5" },
+  medium = { "#0b0b0d", "#f4f4f6" },
+  strong = { "#0b0b0e", "#f4f4f7" },
+}
 
--- after the setting changed: on = clear the backgrounds, off = load the theme again
+-- after the setting changed: load the theme again (its ColorScheme event calls M.transparent)
 function M.apply_transparent()
-  if require("usersettings").get("transparent") then return M.transparent() end
   if vim.g.colors_name then pcall(vim.cmd.colorscheme, vim.g.colors_name) end
 end
 
@@ -107,8 +128,9 @@ function M.setup()
     callback = function(ev)
       if ev.match and ev.match ~= "" then vim.fn.writefile({ ev.match }, state) end
       M.transparent()
-      -- once more after plugins that set their groups later (bufferline, neo-tree)
+      -- again after plugins that set their groups later (bufferline, neo-tree, lualine rebuilds its own on this event)
       vim.schedule(M.transparent)
+      vim.defer_fn(M.transparent, 120)
     end,
   })
   -- the system theme follows desktop colour changes live
