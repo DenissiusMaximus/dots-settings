@@ -56,13 +56,29 @@ local clear_bg = {
   "BufferLineFill", "BufferLineBackground", "BufferLineSeparator", "BufferLineOffsetSeparator",
   "TreesitterContext", "TreesitterContextLineNumber",
 }
+-- groups made by plugins, by name: tabs of bufferline, the middle of lualine (the mode block keeps its colour)
+local clear_pat = { "^BufferLine", "^lualine_[bcxy]_", "^lualine_transitional_.*_to_lualine_[bcxy]_", "^TabLine", "^NeoTreeTab",
+  "^NeoTreeStatusLine" }
+local function clear(name)
+  local ok, hl = pcall(vim.api.nvim_get_hl, 0, { name = name, link = false })
+  if ok and hl and (hl.bg or hl.ctermbg) then
+    hl.bg, hl.ctermbg = nil, nil
+    vim.api.nvim_set_hl(0, name, hl)
+  end
+end
 function M.transparent()
   if not require("usersettings").get("transparent") then return end
-  for _, name in ipairs(clear_bg) do
-    local ok, hl = pcall(vim.api.nvim_get_hl, 0, { name = name, link = false })
-    if ok and hl and (hl.bg or hl.ctermbg) then
-      hl.bg, hl.ctermbg = nil, nil
-      vim.api.nvim_set_hl(0, name, hl)
+  for _, name in ipairs(clear_bg) do clear(name) end
+  for _, name in ipairs(vim.fn.getcompletion("", "highlight")) do
+    for _, pat in ipairs(clear_pat) do
+      if name:match(pat) then clear(name) break end
+    end
+  end
+  -- window borders: themes draw them almost in the background colour, which is a black line here
+  local dim = vim.api.nvim_get_hl(0, { name = "LineNr", link = false }).fg
+  if dim then
+    for _, name in ipairs({ "WinSeparator", "VertSplit", "NeoTreeWinSeparator", "NeoTreeVertSplit", "DiffviewWinSeparator" }) do
+      vim.api.nvim_set_hl(0, name, { fg = dim })
     end
   end
 end
