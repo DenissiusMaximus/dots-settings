@@ -81,16 +81,8 @@ function M.transparent()
       vim.api.nvim_set_hl(0, name, { fg = dim })
     end
   end
-  -- darker than the terminal (setting "dim"): Normal gets one of these fixed colours, and kitty draws exactly these
-  -- colours half-transparent (transparent_background_colors in kitty.conf, same list there)
-  local level = M.dim[require("usersettings").get("dim")]
-  if level then
-    local hl = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
-    hl.bg = level[vim.o.background == "light" and 2 or 1]
-    vim.api.nvim_set_hl(0, "Normal", hl)
-  end
   -- lualine's arrows between sections are coloured with the section background, black when there is none
-  local arrow = level and level[vim.o.background == "light" and 2 or 1] or dim
+  local arrow = dim
   for _, name in ipairs(vim.fn.getcompletion("lualine_transitional_", "highlight")) do
     local hl = vim.api.nvim_get_hl(0, { name = name, link = false })
     if hl.fg == 0 then
@@ -99,11 +91,20 @@ function M.transparent()
     end
   end
 end
-M.dim = {
-  light = { "#0b0b0c", "#f4f4f5" },
-  medium = { "#0b0b0d", "#f4f4f6" },
-  strong = { "#0b0b0e", "#f4f4f7" },
-}
+-- Darker than the other terminals (setting "dim"): this kitty window gets a higher background opacity while nvim is
+-- open (kitty @ set-background-opacity, needs dynamic_background_opacity yes), padding included, so no edges show.
+M.dim = { light = 0.84, medium = 0.9, strong = 0.95 }
+local sock, kwin = vim.env.KITTY_LISTEN_ON, vim.env.KITTY_WINDOW_ID
+local dimmed = false
+function M.kitty_opacity(leaving)
+  if not sock or not kwin or vim.fn.executable("kitty") == 0 then return end
+  local st = require("usersettings")
+  local v = not leaving and st.get("transparent") and M.dim[st.get("dim")] or nil
+  if not v and not dimmed then return end
+  dimmed = v ~= nil
+  vim.fn.jobstart({ "kitty", "@", "--to", sock, "set-background-opacity", "--match", "id:" .. kwin, v and tostring(v) or "default" },
+    { detach = true })
+end
 
 -- after the setting changed: load the theme again (its ColorScheme event calls M.transparent)
 function M.apply_transparent()
@@ -131,6 +132,7 @@ function M.setup()
       -- again after plugins that set their groups later (bufferline, neo-tree, lualine rebuilds its own on this event)
       vim.schedule(M.transparent)
       vim.defer_fn(M.transparent, 120)
+      vim.defer_fn(M.kitty_opacity, 120)
     end,
   })
   -- the system theme follows desktop colour changes live
@@ -144,6 +146,9 @@ function M.setup()
       end
     end))
   end
+  -- kitty forgets the opacity when its config is reloaded (the desktop scheme changed)
+  vim.api.nvim_create_autocmd({ "FocusGained", "VimResume" }, { callback = function() dimmed = true; M.kitty_opacity() end })
+  vim.api.nvim_create_autocmd({ "VimLeavePre", "VimSuspend" }, { callback = function() M.kitty_opacity(true) end })
   vim.api.nvim_create_user_command("Theme", M.pick, { desc = "Choose theme" })
 end
 
