@@ -18,11 +18,16 @@ hl.window_rule({
 -- Gaming
 -- cs2 and dota2 are native games without a steam_app class, so they are listed by name
 local gamingApps = "^(steam_app.*|gamescope|cs2|dota2)$"
-local gamingWorkspace = "name:gaming"
+-- Nexus -> Displays & system: games on their own "gaming" workspace / forced to fullscreen.
+-- With both off a game is a window like any other app (it opens where you are, in its own size).
+local gamingWorkspace = S("games.ownWorkspace", true) and "name:gaming" or nil
+local gamesFullscreen = S("games.forceFullscreen", true)
 
-hl.window_rule({ match = { content = "game" }, workspace = gamingWorkspace })
-hl.window_rule({ match = { xdg_tag = "^(.*game.*)$" }, workspace = gamingWorkspace, fullscreen_state = 2, content = "game", sync_fullscreen = true })
-hl.window_rule({ match = { class = gamingApps }, workspace = gamingWorkspace })
+if gamingWorkspace then
+    hl.window_rule({ match = { content = "game" }, workspace = gamingWorkspace })
+    hl.window_rule({ match = { class = gamingApps }, workspace = gamingWorkspace })
+end
+hl.window_rule({ match = { xdg_tag = "^(.*game.*)$" }, workspace = gamingWorkspace, fullscreen_state = gamesFullscreen and 2 or nil, content = "game", sync_fullscreen = true })
 hl.window_rule({ match = { class = "^(steam)$", title = "^(Friends List)$" }, float = true })
 hl.window_rule({ match = { class = "^(steam)$", title = "^(Launching\\.{3})$" }, float = true, center = true, workspace = gamingWorkspace })
 hl.window_rule({
@@ -32,9 +37,9 @@ hl.window_rule({
         initial_title = "negative:^(.*\\\\home\\\\.*)$",
     },
     content          = "game",
-    decorate         = false,
-    fullscreen_state = 2,
-    size             = { "monitor_w", "monitor_h" },
+    decorate         = (not gamesFullscreen) and true or false,
+    fullscreen_state = gamesFullscreen and 2 or nil,
+    size             = gamesFullscreen and { "monitor_w", "monitor_h" } or nil,
     sync_fullscreen  = true,
 })
 -- Watching a match without touching the mouse must not lock the screen
@@ -94,9 +99,24 @@ hl.window_rule({
     },
 })
 hl.window_rule({
-    match = { class = "^(REAPER)$", title = "negative:^(REAPER v.*|\\[.*\\] - REAPER.*|.* - REAPER v.*|menu|ReaFruit.*|)$" },
+    match = { class = "^(REAPER)$", title = "negative:^(REAPER v.*|\\[.*\\] - REAPER.*|.* - REAPER v.*|menu|ReaFruit.*|Ghost tracks|Routing for track.*|)$" },
     float  = true,
     center = true,
+})
+-- REAPER routing popup ("Routing for track N: name"): it closes as soon as the cursor leaves it, so it has to
+-- open under the cursor (centring it put it away from the pointer and it vanished on the first mouse move)
+hl.window_rule({
+    match = { class = "^(REAPER)$", title = "^(Routing for track.*)$" },
+    float = true,
+    move  = {
+        "max(5, min(cursor_x - 60, monitor_w - window_w - 5))",
+        "max(5, min(cursor_y - 40, monitor_h - window_h - 5))",
+    },
+})
+-- ReaFruit ghost-track picker (Scripts/ReaFruit/ghost_panel.lua): small floating panel at the top right
+hl.window_rule({
+    match = { class = "^(REAPER)$", title = "^(Ghost tracks)$" },
+    float = true,
 })
 -- REAPER tooltips are untitled windows: REAPER places them itself, so no centring (it showed them in
 -- the middle of the screen first), no animation, no focus steal, no decoration

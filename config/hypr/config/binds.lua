@@ -23,7 +23,6 @@ local DESC = {
     ["SUPER + Q"]                             = "Close window",
     ["SUPER + D"]                             = "Maximise window",
     ["SUPER + F"]                             = "Fullscreen",
-    ["SUPER + G"]                             = "Go to the running game / back to the previous workspace",
     ["SUPER + J"]                             = "Switch split: side by side / one above the other",
     ["SUPER + Left"]                          = "Focus window to the left",
     ["SUPER + Right"]                         = "Focus window to the right",
@@ -154,16 +153,6 @@ bind(mainMod .. " + Q", function()
         hl.exec_cmd("~/.config/hypr/scripts/close-window.sh")
     else
         hl.dispatch(hl.dsp.window.close())
-    end
-end)
--- Jump to the running game (it lives on the "gaming" workspace, which has no number key);
--- pressed while in the game, goes back to where you came from.
-bind(mainMod .. " + G", function()
-    local win = hl.get_active_window()
-    if win and isGame(win) then
-        hl.dispatch(hl.dsp.focus({ workspace = "previous" }))
-    else
-        hl.dispatch(hl.dsp.focus({ window = "class:^(steam_app.*|gamescope|cs2|dota2)$" }))
     end
 end)
 -- SUPER + H (toggle float + remember per app) is defined in config/float_memory.lua

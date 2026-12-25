@@ -153,6 +153,20 @@ PageBase {
         }
 
         ToggleRow {
+            text: Tr.tr("Games on their own workspace")
+            subtext: Tr.tr("Games open on a separate \"gaming\" workspace instead of the current one")
+            checked: HyprSettings.get("games.ownWorkspace", true)
+            onToggled: HyprSettings.set("games.ownWorkspace", checked)
+        }
+
+        ToggleRow {
+            text: Tr.tr("Force games to fullscreen")
+            subtext: Tr.tr("Off: a game is a window like any other app, in the size it chooses")
+            checked: HyprSettings.get("games.forceFullscreen", true)
+            onToggled: HyprSettings.set("games.forceFullscreen", checked)
+        }
+
+        ToggleRow {
             text: Tr.tr("Ask before closing a game")
             subtext: Tr.tr("SUPER + Q on a game shows a confirmation first")
             checked: HyprSettings.get("games.confirmClose", true)

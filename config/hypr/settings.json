@@ -75,5 +75,9 @@
   "binds": [],
   "bindOverrides": {},
   "autostartOverrides": {},
-  "shell": "caelestia"
+  "shell": "caelestia",
+  "games": {
+    "ownWorkspace": false,
+    "forceFullscreen": true
+  }
 }
